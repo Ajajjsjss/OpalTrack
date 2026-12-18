@@ -11,8 +11,8 @@
     "dev": "electron . --dev",
     "preview": "node tests/preview-server.js",
     "test": "node --test tests/core.test.js",
-    "dist:win": "electron-builder --win --x64",
-    "dist:portable": "electron-builder --win portable --x64"
+    "dist:win": "electron-builder --win --x64 --publish never",
+    "dist:portable": "electron-builder --win portable --x64 --publish never"
   },
   "dependencies": {},
   "devDependencies": {
@@ -54,10 +54,13 @@
           "target": "portable",
           "arch": ["x64"]
         }
-      ],
-      "artifactName": "${productName}-${version}-${arch}.${ext}"
+      ]
+    },
+    "portable": {
+      "artifactName": "${productName}-Portable-${version}-${arch}.${ext}"
     },
     "nsis": {
+      "artifactName": "${productName}-Setup-${version}-${arch}.${ext}",
       "oneClick": false,
       "perMachine": false,
       "allowToChangeInstallationDirectory": true,
