@@ -1,0 +1,91 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+
+const {
+  normalizeProcessName,
+  getFriendlyAppName,
+  isBrowserProcess,
+  normalizeDomain,
+  extractDomainFromTitle,
+  categorizeApp,
+  categorizeDomain,
+  calculateFocusScore
+} = require('../src/main/categories');
+const { UsageStore, getDateKey } = require('../src/main/store');
+const { LimitsMonitor } = require('../src/main/limits');
+
+test('categories: process normalization & friendly names', () => {
+  assert.equal(normalizeProcessName('Code.EXE'), 'code');
+  assert.equal(getFriendlyAppName('code.exe'), 'Visual Studio Code');
+  assert.equal(getFriendlyAppName('windowsterminal.exe'), 'Windows Terminal');
+  assert.equal(isBrowserProcess('chrome.exe'), true);
+  assert.equal(isBrowserProcess('msedge'), true);
+  assert.equal(isBrowserProcess('discord'), false);
+});
+
+test('categories: domain normalization & title extraction', () => {
+  assert.equal(normalizeDomain('https://www.YouTube.com/watch?v=123'), 'youtube.com');
+  assert.equal(normalizeDomain('chrome://settings'), null);
+  assert.equal(extractDomainFromTitle('TypeScript Docs - GitHub - Google Chrome'), 'github.com');
+  assert.equal(extractDomainFromTitle('Lo-Fi Beats - YouTube - Microsoft Edge'), 'youtube.com');
+  assert.equal(extractDomainFromTitle('Neuer Tab - Inkognito - Google Chrome'), '__PRIVATE__');
+});
+
+test('categories: auto-categorization & focus score', () => {
+  assert.equal(categorizeApp('code'), 'development');
+  assert.equal(categorizeApp('discord'), 'communication');
+  assert.equal(categorizeApp('steam'), 'gaming');
+  assert.equal(categorizeDomain('github.com'), 'development');
+  assert.equal(categorizeDomain('instagram.com'), 'social');
+  assert.equal(categorizeDomain('youtube.com'), 'entertainment');
+  assert.ok(calculateFocusScore({ development: 3600 }) > calculateFocusScore({ social: 3600 }));
+});
+
+test('UsageStore: record ticks, summaries, atomic persistence & CSV export', () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opaltrack-test-'));
+  const filePath = path.join(tmpDir, 'data.json');
+  const store = new UsageStore(filePath);
+
+  store.recordTick({ processName: 'Code.exe', windowTitle: 'main.js', seconds: 1200 });
+  store.recordTick({ processName: 'chrome.exe', windowTitle: 'YouTube', domain: 'youtube.com', seconds: 600 });
+  store.recordTick({ processName: 'chrome.exe', windowTitle: 'GitHub', domain: 'github.com', seconds: 300 });
+  store.recordTick({ processName: 'opaltrack.exe', windowTitle: 'OpalTrack', seconds: 999 }); // excluded!
+  store.saveNow();
+
+  assert.equal(fs.existsSync(filePath), true);
+  const reloaded = new UsageStore(filePath);
+  const today = reloaded.getDaySummary(getDateKey());
+
+  assert.equal(today.totalSec, 2100);
+  assert.equal(today.apps.length, 2);
+  assert.equal(today.domains.length, 2);
+  assert.equal(today.apps[0].id, 'code');
+  assert.equal(today.domains[0].domain, 'youtube.com');
+
+  const csv = reloaded.exportCSV(getDateKey());
+  assert.ok(csv.includes('Visual Studio Code'));
+  assert.ok(csv.includes('youtube.com'));
+
+  // Test limits monitor warning & reached alerts
+  const alerts = [];
+  const monitor = new LimitsMonitor(reloaded, a => alerts.push(a));
+  reloaded.upsertLimit({ id: 'test-yt', targetType: 'domain', target: 'youtube.com', label: 'YouTube', dailyLimitSec: 600, enabled: true });
+  monitor.evaluate(today, { category: 'entertainment', domain: 'youtube.com' });
+  assert.equal(alerts.length, 1);
+  assert.equal(alerts[0].type, 'limit-reached');
+
+  // Second call should not duplicate notification
+  monitor.evaluate(today, { category: 'entertainment', domain: 'youtube.com' });
+  assert.equal(alerts.length, 1);
+
+  // Focus session distraction alert
+  monitor.setFocusActive(true);
+  monitor.evaluate(today, { category: 'social', domain: 'instagram.com' });
+  assert.equal(alerts.length, 2);
+  assert.equal(alerts[1].type, 'focus-distraction');
+
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 260px;
+      padding: 16px;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: #08080c;
+      color: #f4f4f7;
+    }
+    .row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    img { width: 32px; height: 32px; border-radius: 8px; }
+    .title { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; }
+    .sub { font-size: 11px; color: #8e8ea0; }
+    .status {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255,255,255,0.05);
+      border: 1px solid rgba(255,255,255,0.09);
+      font-size: 12px;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #71717a; }
+    .dot.ok { background: #34d399; box-shadow: 0 0 10px rgba(52, 211, 153, 0.7); }
+    .dot.err { background: #fb7185; }
+    .hint { margin-top: 10px; font-size: 11px; color: #71718a; line-height: 1.45; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <img src="icons/icon-48.png" alt="OpalTrack" />
+    <div>
+      <div class="title">OpalTrack Bridge</div>
+      <div class="sub">Lokales Webseiten-Tracking</div>
+    </div>
+  </div>
+  <div class="status">
+    <span class="dot" id="dot"></span>
+    <span id="label">Verbindung wird geprüft...</span>
+  </div>
+  <div class="hint">Alle Daten bleiben 100% lokal auf deinem PC (127.0.0.1). Inkognito-Tabs werden respektiert.</div>
+  <script src="popup.js"></script>
+</body>
+</html>
