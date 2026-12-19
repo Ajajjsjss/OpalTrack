@@ -447,7 +447,7 @@ function renderListView(type) {
     <div class="segmented">
       ${['today', 'week', 'month', 'all'].map(r => `<button class="seg-btn ${range === r ? 'is-active' : ''}" data-range-type="${type}" data-range="${r}">${r === 'today' ? 'Heute' : r === 'week' ? '7T' : r === 'month' ? '30T' : 'Gesamt'}</button>`).join('')}
     </div>
-    <div class="field"><input class="input" id="searchBox" type="search" placeholder="${type === 'app' ? 'App suchen...' : 'Domain suchen...'}" value="${esc(state.query)}" /></div>
+    <div class="field"><input class="input" id="searchBox" type="search" ${window.OpalNative?.openSearchDialog ? 'readonly' : ''} placeholder="${type === 'app' ? 'App suchen...' : 'Domain suchen...'}" value="${esc(state.query)}" /></div>
     ${type === 'app' ? `<div class="chips">
       <button class="chip ${state.appsCat === 'all' ? 'is-active' : ''}" data-cat="all">Alle</button>
       ${Object.values(cats).map(c => `<button class="chip ${state.appsCat === c.id ? 'is-active' : ''}" data-cat="${c.id}">${esc(c.label)}</button>`).join('')}
@@ -523,21 +523,34 @@ function renderConnect() {
     { id: 'amber', label: 'Amber', g: 'linear-gradient(135deg,#fde68a,#fb7185)' },
     { id: 'mono', label: 'Pearl', g: 'linear-gradient(135deg,#fff,#8f8fa3)' }
   ];
+  const hasNative = typeof window !== 'undefined' && window.OpalNative && typeof window.OpalNative.openConnectDialog === 'function';
   return `
     <div class="card card-hero">
       <div class="card-title" style="font-size:16px">Mit Windows-PC verbinden</div>
       <div class="card-sub" style="margin-bottom:14px">Öffne am PC in <strong>OpalTrack → Einstellungen → Android Handy-Sync</strong> und gib Adresse + PIN ein (gleiches WLAN).</div>
-      <form id="connectForm">
+      ${hasNative ? `
         <div class="field">
-          <label class="label">PC-IP-Adresse (z. B. 192.168.178.42)</label>
-          <input class="input tnum" id="pcUrlInput" type="text" placeholder="192.168.178.42" value="${esc(state.cfg.pcUrl)}" required />
+          <label class="label">PC-IP-Adresse</label>
+          <button type="button" class="input" id="nativeIpBtn" style="text-align:left;color:${state.cfg.pcUrl ? 'var(--text)' : '#717188'}">${esc(state.cfg.pcUrl || 'Tippen zum Eingeben (z. B. 192.168.178.42)')}</button>
         </div>
         <div class="field">
           <label class="label">6-stelliger Verbindungs-PIN</label>
-          <input class="input tnum" id="pcPinInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" value="${esc(state.cfg.pin)}" required />
+          <button type="button" class="input tnum" id="nativePinBtn" style="text-align:left;letter-spacing:${state.cfg.pin ? '0.16em' : '0'};color:${state.cfg.pin ? 'var(--text)' : '#717188'}">${esc(state.cfg.pin || 'Tippen zum Eingeben (z. B. 123456)')}</button>
         </div>
-        <button class="btn btn-primary" type="submit">Mit PC verbinden</button>
-      </form>
+        <button class="btn btn-primary" id="openNativeConnectBtn" type="button">IP &amp; PIN eingeben / Verbinden</button>
+      ` : `
+        <form id="connectForm">
+          <div class="field">
+            <label class="label">PC-IP-Adresse (z. B. 192.168.178.42)</label>
+            <input class="input tnum" id="pcUrlInput" type="text" placeholder="192.168.178.42" value="${esc(state.cfg.pcUrl)}" required />
+          </div>
+          <div class="field">
+            <label class="label">6-stelliger Verbindungs-PIN</label>
+            <input class="input tnum" id="pcPinInput" type="text" inputmode="numeric" maxlength="6" placeholder="123456" value="${esc(state.cfg.pin)}" required />
+          </div>
+          <button class="btn btn-primary" type="submit">Mit PC verbinden</button>
+        </form>
+      `}
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
         <button class="btn" id="syncNowBtn" type="button">Jetzt syncen</button>
         <button class="btn" id="demoBtn" type="button">Demo ansehen</button>
@@ -627,6 +640,16 @@ document.getElementById('content').addEventListener('click', e => {
     document.documentElement.setAttribute('data-accent', state.cfg.accent);
     render(); return;
   }
+  if (e.target.closest('#openNativeConnectBtn') || e.target.closest('#nativeIpBtn') || e.target.closest('#nativePinBtn')) {
+    if (window.OpalNative?.openConnectDialog) {
+      window.OpalNative.openConnectDialog(state.cfg.pcUrl || '', state.cfg.pin || '');
+    }
+    return;
+  }
+  if (e.target.id === 'searchBox' && window.OpalNative?.openSearchDialog) {
+    window.OpalNative.openSearchDialog(state.query || '');
+    return;
+  }
   if (e.target.closest('#demoBtn')) {
     state.data = createDemoData();
     state.online = false;
@@ -644,6 +667,30 @@ document.getElementById('content').addEventListener('click', e => {
     toast('Cache gelöscht');
   }
 });
+
+window.onNativeConnect = async function(rawUrl, rawPin) {
+  const url = normalizeUrl(rawUrl || '');
+  const pin = String(rawPin || '').trim();
+  if (!url || !pin) {
+    toast('Bitte IP-Adresse und PIN eingeben');
+    return;
+  }
+  state.cfg.pcUrl = url;
+  state.cfg.pin = pin;
+  saveCfg(state.cfg);
+  render();
+  toast('Verbinde mit PC...');
+  const ok = await syncNow(false);
+  if (ok) {
+    state.tab = 'overview';
+    render();
+  }
+};
+
+window.onNativeSearch = function(query) {
+  state.query = String(query || '');
+  render();
+};
 
 document.getElementById('content').addEventListener('submit', async e => {
   if (e.target.id === 'connectForm') {
