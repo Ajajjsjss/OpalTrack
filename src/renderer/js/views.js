@@ -97,21 +97,25 @@ function renderUsageRow(item, type, totalSec, categories, showControls = false) 
    1. ÜBERSICHT (DASHBOARD)
    ========================================================================= */
 export function renderDashboardView(state) {
-  const { dashboard } = state;
-  const { today, yesterday, settings, categories, limits } = dashboard;
+  const { dashboard, selectedDate, selectedDateDay } = state;
+  const { yesterday, settings, categories, limits } = dashboard;
+  const isToday = !selectedDate || selectedDate === dashboard.today.dateKey;
+  const today = isToday ? dashboard.today : (selectedDateDay || dashboard.today);
+  const activeKey = today.dateKey || dashboard.today.dateKey;
   const goalSec = settings.dailyGoalSec || 6 * 3600;
   const goalPct = Math.min(100, Math.round((today.totalSec / goalSec) * 100));
 
   const ySec = yesterday?.totalSec || 0;
-  let deltaHtml = `<span class="delta-pill delta-pill--neutral">Neu</span>`;
-  if (ySec > 0) {
+  let deltaHtml = `<span class="delta-pill delta-pill--neutral">${isToday ? 'Neu' : 'Archiv'}</span>`;
+  if (isToday && ySec > 0) {
     const diffPct = Math.round(((today.totalSec - ySec) / ySec) * 100);
     const cls = diffPct <= 0 ? 'delta-pill--good' : 'delta-pill--bad';
     deltaHtml = `<span class="delta-pill ${cls}">${diffPct > 0 ? '+' : ''}${diffPct}%</span>`;
   }
 
   const prodPct = today.totalSec > 0 ? Math.round((today.productiveSec / today.totalSec) * 100) : 0;
-  const dateLabel = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
+  const dateObj = new Date(activeKey + 'T12:00:00');
+  const dateLabel = dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   const limitPreviewHtml = limits.filter(l => l.enabled).slice(0, 3).map(lim => {
     const used = getLimitUsageSec(lim, today);
@@ -141,10 +145,16 @@ export function renderDashboardView(state) {
     <div class="page-header">
       <div>
         <div class="page-header__eyebrow">${escapeHtml(dateLabel)}</div>
-        <h1 class="page-header__title">Deine Bildschirmzeit</h1>
-        <p class="page-header__subtitle">Klarer Überblick über Apps, Webseiten und deinen Fokus heute.</p>
+        <h1 class="page-header__title">${isToday ? 'Deine Bildschirmzeit' : 'Bildschirmzeit (Verlauf)'}</h1>
+        <p class="page-header__subtitle">Klarer Überblick über Apps, Webseiten und deinen Fokus ${isToday ? 'heute' : 'an diesem Tag'}.</p>
       </div>
-      <div class="page-header__actions">
+      <div class="page-header__actions" style="flex-wrap:wrap;">
+        <div class="date-bar">
+          <button class="btn btn--sm btn--ghost" data-date-step="-1" title="Vorheriger Tag" type="button">◀</button>
+          <input class="date-input" id="dashboardDateInput" type="date" value="${escapeHtml(activeKey)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+          <button class="btn btn--sm btn--ghost" data-date-step="1" title="Nächster Tag" type="button" ${isToday ? 'disabled style="opacity:0.35;cursor:default;"' : ''}>▶</button>
+          ${!isToday ? `<button class="btn btn--sm btn--ghost" data-date-today="true" type="button">Heute</button>` : ''}
+        </div>
         <button class="btn" data-action="export-csv">${icon('download', 15)} CSV-Export</button>
         <button class="btn btn--primary" data-nav="focus">${icon('flame', 15)} Fokus starten</button>
       </div>
@@ -153,11 +163,11 @@ export function renderDashboardView(state) {
     <div class="kpi-grid">
       <div class="glass-card glass-card--hero kpi-card">
         <div class="kpi-top">
-          <span class="kpi-label">Heute gesamt</span>
+          <span class="kpi-label">${isToday ? 'Heute gesamt' : 'Gesamt an diesem Tag'}</span>
           <span class="kpi-icon">${icon('clock', 15)}</span>
         </div>
         <div class="kpi-value">${formatDuration(today.totalSec, true)}</div>
-        <div class="kpi-meta">${deltaHtml}<span>vs. gestern</span></div>
+        <div class="kpi-meta">${deltaHtml}<span>${isToday ? 'vs. gestern' : escapeHtml(activeKey)}</span></div>
       </div>
 
       <div class="glass-card kpi-card">
@@ -266,8 +276,12 @@ export function renderDashboardView(state) {
    2. APPS
    ========================================================================= */
 export function renderAppsView(state) {
-  const { dashboard, appsFilter, appsQuery, appsRange } = state;
-  const source = appsRange === 'week' ? dashboard.week : appsRange === 'month' ? dashboard.month : dashboard.today;
+  const { dashboard, appsFilter, appsQuery, appsRange, customStart, customEnd, customRangeData } = state;
+  const source = appsRange === 'week' ? dashboard.week
+    : appsRange === 'month' ? dashboard.month
+    : appsRange === 'all' ? (dashboard.allTime || dashboard.month)
+    : appsRange === 'custom' ? (customRangeData || dashboard.month)
+    : dashboard.today;
   const cats = dashboard.categories;
   const q = (appsQuery || '').trim().toLowerCase();
 
@@ -291,9 +305,21 @@ export function renderAppsView(state) {
           <button class="segmented__btn ${appsRange === 'today' ? 'is-active' : ''}" data-apps-range="today">Heute</button>
           <button class="segmented__btn ${appsRange === 'week' ? 'is-active' : ''}" data-apps-range="week">7 Tage</button>
           <button class="segmented__btn ${appsRange === 'month' ? 'is-active' : ''}" data-apps-range="month">30 Tage</button>
+          <button class="segmented__btn ${appsRange === 'all' ? 'is-active' : ''}" data-apps-range="all">Gesamt</button>
+          <button class="segmented__btn ${appsRange === 'custom' ? 'is-active' : ''}" data-apps-range="custom">Zeitraum</button>
         </div>
       </div>
     </div>
+
+    ${appsRange === 'custom' ? `
+      <div class="range-bar">
+        <span>Von</span>
+        <input class="date-input" id="rangeStartInput" type="date" value="${escapeHtml(customStart)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <span>Bis</span>
+        <input class="date-input" id="rangeEndInput" type="date" value="${escapeHtml(customEnd)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <button class="btn btn--sm btn--primary" id="applyRangeBtn" type="button">Anwenden</button>
+      </div>
+    ` : ''}
 
     <div class="glass-card" style="margin-bottom: 16px;">
       <div class="toolbar">
@@ -326,8 +352,12 @@ export function renderAppsView(state) {
    3. WEBSEITEN
    ========================================================================= */
 export function renderWebsitesView(state) {
-  const { dashboard, sitesFilter, sitesQuery, sitesRange } = state;
-  const source = sitesRange === 'week' ? dashboard.week : sitesRange === 'month' ? dashboard.month : dashboard.today;
+  const { dashboard, sitesFilter, sitesQuery, sitesRange, customStart, customEnd, customRangeData } = state;
+  const source = sitesRange === 'week' ? dashboard.week
+    : sitesRange === 'month' ? dashboard.month
+    : sitesRange === 'all' ? (dashboard.allTime || dashboard.month)
+    : sitesRange === 'custom' ? (customRangeData || dashboard.month)
+    : dashboard.today;
   const cats = dashboard.categories;
   const q = (sitesQuery || '').trim().toLowerCase();
 
@@ -351,9 +381,21 @@ export function renderWebsitesView(state) {
           <button class="segmented__btn ${sitesRange === 'today' ? 'is-active' : ''}" data-sites-range="today">Heute</button>
           <button class="segmented__btn ${sitesRange === 'week' ? 'is-active' : ''}" data-sites-range="week">7 Tage</button>
           <button class="segmented__btn ${sitesRange === 'month' ? 'is-active' : ''}" data-sites-range="month">30 Tage</button>
+          <button class="segmented__btn ${sitesRange === 'all' ? 'is-active' : ''}" data-sites-range="all">Gesamt</button>
+          <button class="segmented__btn ${sitesRange === 'custom' ? 'is-active' : ''}" data-sites-range="custom">Zeitraum</button>
         </div>
       </div>
     </div>
+
+    ${sitesRange === 'custom' ? `
+      <div class="range-bar">
+        <span>Von</span>
+        <input class="date-input" id="rangeStartInput" type="date" value="${escapeHtml(customStart)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <span>Bis</span>
+        <input class="date-input" id="rangeEndInput" type="date" value="${escapeHtml(customEnd)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <button class="btn btn--sm btn--primary" id="applyRangeBtn" type="button">Anwenden</button>
+      </div>
+    ` : ''}
 
     <div class="status-banner ${dashboard.extensionConnected ? 'status-banner--ok' : ''}">
       ${icon('shield', 16)}
@@ -531,27 +573,46 @@ export function renderFocusView(state) {
    5. BERICHTE & STATISTIKEN
    ========================================================================= */
 export function renderReportsView(state) {
-  const { dashboard, reportsRange } = state;
-  const source = reportsRange === 'month' ? dashboard.month : dashboard.week;
+  const { dashboard, reportsRange, customStart, customEnd, customRangeData } = state;
+  const source = reportsRange === 'month' ? dashboard.month
+    : reportsRange === 'all' ? (dashboard.allTime || dashboard.month)
+    : reportsRange === 'custom' ? (customRangeData || dashboard.month)
+    : dashboard.week;
   const prodPct = source.totalSec > 0 ? Math.round((source.productiveSec / source.totalSec) * 100) : 0;
   const distPct = source.totalSec > 0 ? Math.round((source.distractionSec / source.totalSec) * 100) : 0;
+  const rangeLabel = reportsRange === 'month' ? 'Letzte 30 Tage'
+    : reportsRange === 'all' ? `Gesamt (${source.numDays} Tage)`
+    : reportsRange === 'custom' ? `${customStart} bis ${customEnd} (${source.numDays} Tage)`
+    : 'Letzte 7 Tage';
 
   return `
     <div class="page-header">
       <div>
         <div class="page-header__eyebrow">Auswertung &amp; Trends</div>
         <h1 class="page-header__title">Nutzungsberichte</h1>
-        <p class="page-header__subtitle">${reportsRange === 'month' ? 'Letzte 30 Tage' : 'Letzte 7 Tage'} im Detail</p>
+        <p class="page-header__subtitle">${escapeHtml(rangeLabel)} im Detail</p>
       </div>
-      <div class="page-header__actions">
+      <div class="page-header__actions" style="flex-wrap:wrap;">
         <div class="segmented">
           <button class="segmented__btn ${reportsRange === 'week' ? 'is-active' : ''}" data-reports-range="week">7 Tage</button>
           <button class="segmented__btn ${reportsRange === 'month' ? 'is-active' : ''}" data-reports-range="month">30 Tage</button>
+          <button class="segmented__btn ${reportsRange === 'all' ? 'is-active' : ''}" data-reports-range="all">Gesamt</button>
+          <button class="segmented__btn ${reportsRange === 'custom' ? 'is-active' : ''}" data-reports-range="custom">Zeitraum</button>
         </div>
         <button class="btn" data-action="export-csv">${icon('download', 15)} CSV</button>
         <button class="btn" data-action="export-json">${icon('download', 15)} JSON</button>
       </div>
     </div>
+
+    ${reportsRange === 'custom' ? `
+      <div class="range-bar">
+        <span>Von</span>
+        <input class="date-input" id="rangeStartInput" type="date" value="${escapeHtml(customStart)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <span>Bis</span>
+        <input class="date-input" id="rangeEndInput" type="date" value="${escapeHtml(customEnd)}" max="${escapeHtml(dashboard.today.dateKey)}" />
+        <button class="btn btn--sm btn--primary" id="applyRangeBtn" type="button">Anwenden</button>
+      </div>
+    ` : ''}
 
     <div class="kpi-grid">
       <div class="glass-card kpi-card">

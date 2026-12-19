@@ -7,6 +7,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('OpalAPI', {
   isNative: true,
   getDashboard: () => ipcRenderer.invoke('opal:get-dashboard'),
+  getDay: dateKey => ipcRenderer.invoke('opal:get-day', dateKey),
+  getRange: (startKey, endKey) => ipcRenderer.invoke('opal:get-range', { startKey, endKey }),
   updateSettings: patch => ipcRenderer.invoke('opal:update-settings', patch),
   upsertLimit: limit => ipcRenderer.invoke('opal:upsert-limit', limit),
   deleteLimit: id => ipcRenderer.invoke('opal:delete-limit', id),

@@ -158,6 +158,37 @@ class SyncServer {
         return;
       }
 
+      if (req.method === 'GET' && pathname === '/api/day') {
+        if (!this._checkAuth(req, urlObj)) {
+          this._sendJson(res, 401, { ok: false, error: 'Ungültiger Verbindungs-PIN' });
+          return;
+        }
+        const dateKey = String(urlObj.searchParams.get('date') || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(dateKey)) {
+          this._sendJson(res, 400, { ok: false, error: 'Ungültiges Datum (erwartet YYYY-MM-DD)' });
+          return;
+        }
+        const day = this.store.getDaySummary(dateKey);
+        this._sendJson(res, 200, { ok: true, dateKey, day });
+        return;
+      }
+
+      if (req.method === 'GET' && pathname === '/api/range') {
+        if (!this._checkAuth(req, urlObj)) {
+          this._sendJson(res, 401, { ok: false, error: 'Ungültiger Verbindungs-PIN' });
+          return;
+        }
+        const startKey = String(urlObj.searchParams.get('start') || '').trim();
+        const endKey = String(urlObj.searchParams.get('end') || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(startKey) || !/^\d{4}-\d{2}-\d{2}$/.test(endKey)) {
+          this._sendJson(res, 400, { ok: false, error: 'Ungültiger Zeitraum (erwartet YYYY-MM-DD)' });
+          return;
+        }
+        const range = this.store.getCustomRangeSummary(startKey, endKey);
+        this._sendJson(res, 200, { ok: true, range });
+        return;
+      }
+
       // Optional: serve the mobile companion UI directly in any phone browser
       const webRoot = this._resolveMobileWebRoot();
       if (req.method === 'GET' && webRoot) {

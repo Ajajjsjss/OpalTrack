@@ -129,3 +129,47 @@ test('SyncServer: PIN auth protects /api/sync and returns live dashboard payload
   server.stop();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+test('UsageStore & SyncServer: arbitrary date lookup and >30 day custom ranges', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opaltrack-history-'));
+  const store = new UsageStore(path.join(tmpDir, 'data.json'));
+
+  const oldDate = new Date();
+  oldDate.setDate(oldDate.getDate() - 120); // 120 days ago (> 30 days!)
+  const oldKey = getDateKey(oldDate);
+  const todayKey = getDateKey();
+
+  store.recordTick({ processName: 'Code.exe', windowTitle: 'old.js', seconds: 3600, timestamp: oldDate });
+  store.recordTick({ processName: 'discord.exe', windowTitle: 'Chat', seconds: 900, timestamp: new Date() });
+
+  const dates = store.getAvailableDates();
+  assert.ok(dates.includes(oldKey));
+  assert.ok(dates.includes(todayKey));
+
+  const allTime = store.getAllTimeSummary();
+  assert.equal(allTime.totalSec, 4500);
+  assert.ok(allTime.numDays >= 120);
+
+  const range = store.getCustomRangeSummary(oldKey, todayKey);
+  assert.equal(range.totalSec, 4500);
+  assert.equal(range.activeDays, 2);
+
+  const server = new SyncServer({ store, port: 0 });
+  server.start();
+  await new Promise(resolve => server.server.once('listening', resolve));
+  const port = server.server.address().port;
+  const pin = server.getInfo().pin;
+
+  const dayRes = await fetch(`http://127.0.0.1:${port}/api/day?date=${oldKey}`, { headers: { 'X-Opal-Pin': pin } });
+  assert.equal(dayRes.status, 200);
+  const dayJson = await dayRes.json();
+  assert.equal(dayJson.day.totalSec, 3600);
+
+  const rangeRes = await fetch(`http://127.0.0.1:${port}/api/range?start=${oldKey}&end=${todayKey}`, { headers: { 'X-Opal-Pin': pin } });
+  assert.equal(rangeRes.status, 200);
+  const rangeJson = await rangeRes.json();
+  assert.equal(rangeJson.range.totalSec, 4500);
+
+  server.stop();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});

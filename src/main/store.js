@@ -359,6 +359,99 @@ class UsageStore {
     };
   }
 
+  getAvailableDates() {
+    return Object.keys(this.data.days || {})
+      .filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k) && (this.data.days[k]?.totalSec || 0) > 0)
+      .sort()
+      .reverse();
+  }
+
+  getCustomRangeSummary(startKey, endKey) {
+    const start = new Date(startKey + 'T12:00:00');
+    const end = new Date(endKey + 'T12:00:00');
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) {
+      return this.getRangeSummary(7);
+    }
+    const from = start <= end ? start : end;
+    const to = start <= end ? end : start;
+    // Safety cap at 10 years so an accidental typo can't freeze the UI
+    const diffDays = Math.min(3650, Math.max(0, Math.round((to - from) / 86400000)) + 1);
+
+    const days = [];
+    const appAgg = {};
+    const domainAgg = {};
+    const catAgg = {};
+    const hourlyAgg = new Array(24).fill(0);
+    let totalSec = 0;
+    let totalSwitches = 0;
+    let productiveSec = 0;
+    let distractionSec = 0;
+
+    for (let i = 0; i < diffDays; i++) {
+      const d = new Date(from);
+      d.setDate(d.getDate() + i);
+      const key = getDateKey(d);
+      const sum = this.getDaySummary(key);
+      days.push({
+        dateKey: key,
+        totalSec: sum.totalSec,
+        focusScore: sum.focusScore,
+        productiveSec: sum.productiveSec,
+        distractionSec: sum.distractionSec,
+        switches: sum.switches
+      });
+      totalSec += sum.totalSec;
+      totalSwitches += sum.switches;
+      productiveSec += sum.productiveSec;
+      distractionSec += sum.distractionSec;
+
+      for (let h = 0; h < 24; h++) hourlyAgg[h] += sum.hourly[h] || 0;
+      for (const [k, v] of Object.entries(sum.categoryTotals)) {
+        catAgg[k] = (catAgg[k] || 0) + v;
+      }
+      for (const app of sum.apps) {
+        if (!appAgg[app.id]) appAgg[app.id] = { ...app, seconds: 0, sessions: 0 };
+        appAgg[app.id].seconds += app.seconds;
+        appAgg[app.id].sessions += app.sessions;
+      }
+      for (const dom of sum.domains) {
+        if (!domainAgg[dom.domain]) domainAgg[dom.domain] = { ...dom, seconds: 0, sessions: 0 };
+        domainAgg[dom.domain].seconds += dom.seconds;
+        domainAgg[dom.domain].sessions += dom.sessions;
+      }
+    }
+
+    const activeDays = Math.max(1, days.filter(d => d.totalSec > 0).length);
+    return {
+      startKey: getDateKey(from),
+      endKey: getDateKey(to),
+      numDays: diffDays,
+      activeDays: days.filter(d => d.totalSec > 0).length,
+      totalSec,
+      avgDailySec: Math.round(totalSec / activeDays),
+      totalSwitches,
+      productiveSec,
+      distractionSec,
+      focusScore: calculateFocusScore(catAgg),
+      days,
+      hourly: hourlyAgg,
+      categoryTotals: catAgg,
+      apps: Object.values(appAgg).sort((a, b) => b.seconds - a.seconds),
+      domains: Object.values(domainAgg).sort((a, b) => b.seconds - a.seconds)
+    };
+  }
+
+  getAllTimeSummary() {
+    const dates = this.getAvailableDates();
+    if (!dates.length) {
+      const todayKey = getDateKey();
+      return this.getCustomRangeSummary(todayKey, todayKey);
+    }
+    const oldest = dates[dates.length - 1];
+    const newest = dates[0];
+    return this.getCustomRangeSummary(oldest, newest);
+  }
+
   getDashboardPayload() {
     const todayKey = getDateKey();
     const yDate = new Date();
@@ -370,6 +463,8 @@ class UsageStore {
       yesterday: this.getDaySummary(yesterdayKey),
       week: this.getRangeSummary(7),
       month: this.getRangeSummary(30),
+      allTime: this.getAllTimeSummary(),
+      availableDates: this.getAvailableDates(),
       settings: { ...this.data.settings },
       limits: [...this.data.limits],
       focusSessions: this.data.focusSessions.slice(-30),

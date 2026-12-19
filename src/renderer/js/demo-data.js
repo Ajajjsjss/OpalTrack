@@ -149,6 +149,36 @@ export function createDemoDashboard() {
       apps: todayApps.map(a => ({ ...a, seconds: a.seconds * 22, sessions: a.sessions * 24 })),
       domains: todayDomains.map(d => ({ ...d, seconds: d.seconds * 22, sessions: d.sessions * 24 }))
     },
+    allTime: {
+      numDays: 90,
+      activeDays: 90,
+      startKey: dateKeyOffset(89),
+      endKey: dateKeyOffset(0),
+      totalSec: Math.round(monthTotal * 3.1),
+      avgDailySec: Math.round((monthTotal * 3.1) / 90),
+      totalSwitches: monthDays.reduce((a, d) => a + d.switches, 0) * 3,
+      productiveSec: Math.round(monthTotal * 3.1 * 0.61),
+      distractionSec: Math.round(monthTotal * 3.1 * 0.23),
+      focusScore: 77,
+      days: monthDays,
+      hourly: hourly.map(v => v * 68),
+      categoryTotals: scaleCats(Math.round(monthTotal * 3.1)),
+      apps: todayApps.map(a => ({ ...a, seconds: a.seconds * 68, sessions: a.sessions * 72 })),
+      domains: todayDomains.map(d => ({ ...d, seconds: d.seconds * 68, sessions: d.sessions * 72 }))
+    },
+    availableDates: monthDays.map(d => d.dateKey).reverse(),
+    allDaysMap: Object.fromEntries(monthDays.map(d => [d.dateKey, {
+      dateKey: d.dateKey,
+      totalSec: d.totalSec,
+      switches: d.switches,
+      hourly: hourly.map(v => Math.round(v * (d.totalSec / totalSec))),
+      focusScore: d.focusScore,
+      productiveSec: d.productiveSec,
+      distractionSec: d.distractionSec,
+      categoryTotals: scaleCats(d.totalSec),
+      apps: todayApps.map(a => ({ ...a, seconds: Math.round(a.seconds * (d.totalSec / totalSec)) })),
+      domains: todayDomains.map(x => ({ ...x, seconds: Math.round(x.seconds * (d.totalSec / totalSec)) }))
+    }])),
     settings: {
       autostart: true,
       startMinimized: true,

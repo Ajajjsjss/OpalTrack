@@ -224,6 +224,9 @@ function registerIPC() {
     return syncServer.getInfo();
   });
 
+  ipcMain.handle('opal:get-day', (_event, dateKey) => store.getDaySummary(dateKey));
+  ipcMain.handle('opal:get-range', (_event, { startKey, endKey }) => store.getCustomRangeSummary(startKey, endKey));
+
   ipcMain.handle('opal:upsert-limit', (_event, limit) => store.upsertLimit(limit));
   ipcMain.handle('opal:delete-limit', (_event, id) => store.deleteLimit(id));
   ipcMain.handle('opal:set-category', (_event, { type, key, category }) => {

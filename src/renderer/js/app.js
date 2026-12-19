@@ -27,6 +27,11 @@ const state = {
   sitesQuery: '',
   sitesRange: 'today',
   reportsRange: 'week',
+  selectedDate: '',
+  selectedDateDay: null,
+  customStart: '',
+  customEnd: '',
+  customRangeData: null,
   focus: {
     label: 'Deep Focus',
     totalSec: 25 * 60,
@@ -123,8 +128,32 @@ function navigate(route) {
 
 async function refreshDashboard(keepScroll = true) {
   state.dashboard = await API.getDashboard();
+  if (!state.customStart || !state.customEnd) {
+    const endKey = state.dashboard.today.dateKey;
+    const d = new Date(endKey + 'T12:00:00');
+    d.setDate(d.getDate() - 59);
+    state.customStart = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    state.customEnd = endKey;
+  }
   applyTheme(state.dashboard.settings);
   renderView(keepScroll);
+}
+
+async function selectDashboardDate(dateKey) {
+  if (!state.dashboard || !dateKey) return;
+  if (dateKey >= state.dashboard.today.dateKey) {
+    state.selectedDate = state.dashboard.today.dateKey;
+    state.selectedDateDay = null;
+  } else {
+    state.selectedDate = dateKey;
+    state.selectedDateDay = await API.getDay(dateKey);
+  }
+  renderView(true);
+}
+
+async function loadCustomRange() {
+  if (!state.customStart || !state.customEnd) return;
+  state.customRangeData = await API.getRange(state.customStart, state.customEnd);
 }
 
 /* =========================================================================
@@ -383,16 +412,59 @@ function bindGlobalEvents() {
     if (appsCat) { state.appsFilter = appsCat.dataset.appsCat; renderView(true); return; }
 
     const appsRange = e.target.closest('[data-apps-range]');
-    if (appsRange) { state.appsRange = appsRange.dataset.appsRange; renderView(true); return; }
+    if (appsRange) {
+      state.appsRange = appsRange.dataset.appsRange;
+      if (state.appsRange === 'custom' && !state.customRangeData) await loadCustomRange();
+      renderView(true); return;
+    }
 
     const sitesCat = e.target.closest('[data-sites-cat]');
     if (sitesCat) { state.sitesFilter = sitesCat.dataset.sitesCat; renderView(true); return; }
 
     const sitesRange = e.target.closest('[data-sites-range]');
-    if (sitesRange) { state.sitesRange = sitesRange.dataset.sitesRange; renderView(true); return; }
+    if (sitesRange) {
+      state.sitesRange = sitesRange.dataset.sitesRange;
+      if (state.sitesRange === 'custom' && !state.customRangeData) await loadCustomRange();
+      renderView(true); return;
+    }
 
     const repRange = e.target.closest('[data-reports-range]');
-    if (repRange) { state.reportsRange = repRange.dataset.reportsRange; renderView(true); return; }
+    if (repRange) {
+      state.reportsRange = repRange.dataset.reportsRange;
+      if (state.reportsRange === 'custom' && !state.customRangeData) await loadCustomRange();
+      renderView(true); return;
+    }
+
+    const dateStep = e.target.closest('[data-date-step]');
+    if (dateStep) {
+      const step = Number(dateStep.dataset.dateStep);
+      const baseKey = state.selectedDate || state.dashboard.today.dateKey;
+      const dt = new Date(baseKey + 'T12:00:00');
+      dt.setDate(dt.getDate() + step);
+      const nextKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      if (nextKey <= state.dashboard.today.dateKey) {
+        await selectDashboardDate(nextKey);
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-date-today]')) {
+      await selectDashboardDate(state.dashboard.today.dateKey);
+      return;
+    }
+
+    if (e.target.closest('#applyRangeBtn')) {
+      const s = document.getElementById('rangeStartInput')?.value;
+      const en = document.getElementById('rangeEndInput')?.value;
+      if (s && en) {
+        state.customStart = s;
+        state.customEnd = en;
+        await loadCustomRange();
+        toast(`Zeitraum geladen: ${s} bis ${en}`);
+        renderView(true);
+      }
+      return;
+    }
 
     const quickLim = e.target.closest('[data-quick-limit-target]');
     if (quickLim) {
@@ -568,6 +640,8 @@ function bindGlobalEvents() {
       await API.updateSettings({ [key]: Number(e.target.value) });
       toast('Einstellung gespeichert');
       await refreshDashboard(true);
+    } else if (e.target.id === 'dashboardDateInput' && e.target.value) {
+      await selectDashboardDate(e.target.value);
     }
   });
 

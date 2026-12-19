@@ -73,15 +73,38 @@ function saveCache(data) {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(data)); } catch {}
 }
 
+const DAY_CACHE_KEY = 'opaltrack_mobile_days_v1';
+function loadDayCache() {
+  try { return JSON.parse(localStorage.getItem(DAY_CACHE_KEY) || '{}'); } catch { return {}; }
+}
+function saveDayCache(map) {
+  try { localStorage.setItem(DAY_CACHE_KEY, JSON.stringify(map)); } catch {}
+}
+function todayKeyLocal() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function shiftDateKey(baseKey, delta) {
+  const d = new Date(baseKey + 'T12:00:00');
+  d.setDate(d.getDate() + delta);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 const state = {
   cfg: { pcUrl: '', pin: '', accent: 'opal', ...loadCfg() },
   data: loadCache(),
+  dayCache: loadDayCache(),
   online: false,
   tab: loadCache() ? 'overview' : 'connect',
+  selectedDate: todayKeyLocal(),
+  selectedDay: null,
   appsRange: 'today',
   appsCat: 'all',
   sitesRange: 'today',
   reportsRange: 'week',
+  customStart: shiftDateKey(todayKeyLocal(), -59),
+  customEnd: todayKeyLocal(),
+  customRange: null,
   query: '',
   syncing: false
 };
@@ -153,6 +176,60 @@ async function syncNow(silent = false) {
     state.syncing = false;
   }
   return false;
+}
+
+async function fetchDay(dateKey) {
+  if (state.data?.isDemo) {
+    return { ...state.data.today, dateKey };
+  }
+  if (state.cfg.pcUrl && state.cfg.pin) {
+    try {
+      const url = `${normalizeUrl(state.cfg.pcUrl)}/api/day?date=${encodeURIComponent(dateKey)}&pin=${encodeURIComponent(state.cfg.pin)}`;
+      const res = await fetch(url, { headers: { 'X-Opal-Pin': state.cfg.pin } });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.day) {
+          state.dayCache[dateKey] = json.day;
+          saveDayCache(state.dayCache);
+          return json.day;
+        }
+      }
+    } catch {}
+  }
+  return state.dayCache[dateKey] || {
+    dateKey, totalSec: 0, focusScore: 100, productiveSec: 0, distractionSec: 0,
+    switches: 0, hourly: new Array(24).fill(0), apps: [], domains: [], categoryTotals: {}
+  };
+}
+
+async function fetchRange(startKey, endKey) {
+  if (state.data?.isDemo) {
+    return { ...(state.data.allTime || state.data.month), startKey, endKey };
+  }
+  if (state.cfg.pcUrl && state.cfg.pin) {
+    try {
+      const url = `${normalizeUrl(state.cfg.pcUrl)}/api/range?start=${encodeURIComponent(startKey)}&end=${encodeURIComponent(endKey)}&pin=${encodeURIComponent(state.cfg.pin)}`;
+      const res = await fetch(url, { headers: { 'X-Opal-Pin': state.cfg.pin } });
+      if (res.ok) {
+        const json = await res.json();
+        if (json?.range) return json.range;
+      }
+    } catch {}
+  }
+  toast('Zeitraum benötigt WLAN-Verbindung zum PC');
+  return state.data?.allTime || state.data?.month;
+}
+
+async function selectDate(dateKey) {
+  const maxKey = state.data?.today?.dateKey || todayKeyLocal();
+  if (!dateKey || dateKey > maxKey) return;
+  state.selectedDate = dateKey;
+  if (dateKey === maxKey) {
+    state.selectedDay = null;
+  } else {
+    state.selectedDay = await fetchDay(dateKey);
+  }
+  render();
 }
 
 function updateHeader() {
@@ -259,18 +336,22 @@ function usageRow(item, type, totalSec, cats) {
 function renderOverview() {
   const d = state.data;
   if (!d) return renderConnect();
-  const { today, yesterday, settings, limits = [], liveActivity } = d;
+  const maxKey = d.today?.dateKey || todayKeyLocal();
+  const isToday = !state.selectedDate || state.selectedDate === maxKey;
+  const today = isToday ? d.today : (state.selectedDay || d.today);
+  const activeKey = today.dateKey || maxKey;
+  const { yesterday, settings, limits = [], liveActivity } = d;
   const cats = d.categories || DEFAULT_CATEGORIES;
   const goal = settings?.dailyGoalSec || 6 * 3600;
   const goalPct = Math.min(100, Math.round((today.totalSec / goal) * 100));
   const ySec = yesterday?.totalSec || 0;
-  const diffPct = ySec > 0 ? Math.round(((today.totalSec - ySec) / ySec) * 100) : null;
+  const diffPct = isToday && ySec > 0 ? Math.round(((today.totalSec - ySec) / ySec) * 100) : null;
   const prodPct = today.totalSec > 0 ? Math.round((today.productiveSec / today.totalSec) * 100) : 0;
   const syncTime = d.syncedAt ? new Date(d.syncedAt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '';
 
-  const banner = state.online && liveActivity && !liveActivity.isIdle
+  const banner = isToday && state.online && liveActivity && !liveActivity.isIdle
     ? `<div class="live-banner"><span class="pulse-dot"></span><div><strong>Gerade aktiv:</strong> ${esc(liveActivity.domain || liveActivity.processName)}</div></div>`
-    : `<div class="live-banner is-offline"><span>${d.isDemo ? '✨ Demo-Daten — verbinde deinen PC im Tab „PC“' : `Letzter Stand vom PC: ${syncTime || 'gespeichert'}`}</span></div>`;
+    : `<div class="live-banner is-offline"><span>${d.isDemo ? '✨ Demo-Daten — verbinde deinen PC im Tab „PC“' : (isToday ? `Letzter Stand vom PC: ${syncTime || 'gespeichert'}` : `Archiv-Ansicht: ${activeKey}`)}</span></div>`;
 
   const limitRows = limits.filter(l => l.enabled).slice(0, 3).map(l => {
     let used = 0;
@@ -290,8 +371,14 @@ function renderOverview() {
 
   return `
     ${banner}
+    <div class="date-bar">
+      <button class="date-nav-btn" data-date-step="-1" type="button" aria-label="Vorheriger Tag">◀</button>
+      <input class="date-input" id="mobileDateInput" type="date" value="${esc(activeKey)}" max="${esc(maxKey)}" />
+      <button class="date-nav-btn" data-date-step="1" type="button" aria-label="Nächster Tag" ${isToday ? 'disabled' : ''}>▶</button>
+      ${!isToday ? `<button class="date-nav-btn" data-date-today="1" style="width:auto;padding:0 10px;font-size:11.5px;font-weight:600" type="button">Heute</button>` : ''}
+    </div>
     <div class="card card-hero">
-      <div style="font-size:12px;color:var(--muted);font-weight:500">Heute am PC gesamt</div>
+      <div style="font-size:12px;color:var(--muted);font-weight:500">${isToday ? 'Heute am PC gesamt' : `PC am ${activeKey}`}</div>
       <div class="hero-time tnum">${fmt(today.totalSec)}</div>
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
         ${diffPct !== null ? `<span class="delta ${diffPct <= 0 ? 'good' : 'bad'}">${diffPct > 0 ? '+' : ''}${diffPct}%</span><span style="font-size:12px;color:var(--muted)">vs. gestern</span>` : `<span style="font-size:12px;color:var(--muted)">Tagesziel: ${fmt(goal)}</span>`}
@@ -341,7 +428,7 @@ function renderListView(type) {
   const d = state.data;
   if (!d) return renderConnect();
   const range = type === 'app' ? state.appsRange : state.sitesRange;
-  const src = range === 'week' ? d.week : range === 'month' ? d.month : d.today;
+  const src = range === 'week' ? d.week : range === 'month' ? d.month : range === 'all' ? (d.allTime || d.month) : d.today;
   const cats = d.categories || DEFAULT_CATEGORIES;
   const raw = (type === 'app' ? src.apps : src.domains) || [];
   const q = state.query.trim().toLowerCase();
@@ -354,7 +441,7 @@ function renderListView(type) {
 
   return `
     <div class="segmented">
-      ${['today', 'week', 'month'].map(r => `<button class="seg-btn ${range === r ? 'is-active' : ''}" data-range-type="${type}" data-range="${r}">${r === 'today' ? 'Heute' : r === 'week' ? '7 Tage' : '30 Tage'}</button>`).join('')}
+      ${['today', 'week', 'month', 'all'].map(r => `<button class="seg-btn ${range === r ? 'is-active' : ''}" data-range-type="${type}" data-range="${r}">${r === 'today' ? 'Heute' : r === 'week' ? '7T' : r === 'month' ? '30T' : 'Gesamt'}</button>`).join('')}
     </div>
     <div class="field"><input class="input" id="searchBox" type="search" placeholder="${type === 'app' ? 'App suchen...' : 'Domain suchen...'}" value="${esc(state.query)}" /></div>
     ${type === 'app' ? `<div class="chips">
@@ -376,7 +463,11 @@ function renderListView(type) {
 function renderReports() {
   const d = state.data;
   if (!d) return renderConnect();
-  const src = state.reportsRange === 'month' ? d.month : d.week;
+  const src = state.reportsRange === 'month' ? d.month
+    : state.reportsRange === 'all' ? (d.allTime || d.month)
+    : state.reportsRange === 'custom' ? (state.customRange || d.allTime || d.month)
+    : d.week;
+  const maxKey = d.today?.dateKey || todayKeyLocal();
   const maxH = Math.max(1, ...(src.hourly || []));
   const heat = Array.from({ length: 24 }, (_, h) => {
     const v = (src.hourly || [])[h] || 0;
@@ -386,9 +477,20 @@ function renderReports() {
 
   return `
     <div class="segmented">
-      <button class="seg-btn ${state.reportsRange === 'week' ? 'is-active' : ''}" data-rep="week">7 Tage</button>
-      <button class="seg-btn ${state.reportsRange === 'month' ? 'is-active' : ''}" data-rep="month">30 Tage</button>
+      <button class="seg-btn ${state.reportsRange === 'week' ? 'is-active' : ''}" data-rep="week">7T</button>
+      <button class="seg-btn ${state.reportsRange === 'month' ? 'is-active' : ''}" data-rep="month">30T</button>
+      <button class="seg-btn ${state.reportsRange === 'all' ? 'is-active' : ''}" data-rep="all">Gesamt</button>
+      <button class="seg-btn ${state.reportsRange === 'custom' ? 'is-active' : ''}" data-rep="custom">Zeitraum</button>
     </div>
+    ${state.reportsRange === 'custom' ? `
+      <div class="card">
+        <div class="range-grid">
+          <div><label class="label">Von</label><input class="date-input" style="width:100%" id="repStartInput" type="date" value="${esc(state.customStart)}" max="${esc(maxKey)}" /></div>
+          <div><label class="label">Bis</label><input class="date-input" style="width:100%" id="repEndInput" type="date" value="${esc(state.customEnd)}" max="${esc(maxKey)}" /></div>
+        </div>
+        <button class="btn btn-primary" id="applyMobRangeBtn" type="button">Zeitraum laden</button>
+      </div>
+    ` : ''}
     <div class="kpi-row">
       <div class="kpi-mini"><div class="kpi-mini-val">${fmt(src.totalSec)}</div><div class="kpi-mini-lbl">Gesamt</div></div>
       <div class="kpi-mini"><div class="kpi-mini-val" style="color:var(--accent-2)">${fmt(src.avgDailySec)}</div><div class="kpi-mini-lbl">Ø / Tag</div></div>
@@ -487,7 +589,33 @@ document.getElementById('content').addEventListener('click', e => {
   const cat = e.target.closest('[data-cat]');
   if (cat) { state.appsCat = cat.dataset.cat; render(); return; }
   const rep = e.target.closest('[data-rep]');
-  if (rep) { state.reportsRange = rep.dataset.rep; render(); return; }
+  if (rep) {
+    state.reportsRange = rep.dataset.rep;
+    if (state.reportsRange === 'custom' && !state.customRange) {
+      fetchRange(state.customStart, state.customEnd).then(r => { state.customRange = r; render(); });
+    }
+    render(); return;
+  }
+  const stepBtn = e.target.closest('[data-date-step]');
+  if (stepBtn) {
+    const base = state.selectedDate || state.data?.today?.dateKey || todayKeyLocal();
+    const next = shiftDateKey(base, Number(stepBtn.dataset.dateStep));
+    selectDate(next); return;
+  }
+  if (e.target.closest('[data-date-today]')) {
+    selectDate(state.data?.today?.dateKey || todayKeyLocal()); return;
+  }
+  if (e.target.closest('#applyMobRangeBtn')) {
+    const s = document.getElementById('repStartInput')?.value;
+    const en = document.getElementById('repEndInput')?.value;
+    if (s && en) {
+      state.customStart = s;
+      state.customEnd = en;
+      toast('Lade Zeitraum...');
+      fetchRange(s, en).then(r => { state.customRange = r; render(); toast(`${s} bis ${en}`); });
+    }
+    return;
+  }
   const acc = e.target.closest('[data-accent]');
   if (acc) {
     state.cfg.accent = acc.dataset.accent;
@@ -534,6 +662,12 @@ document.getElementById('content').addEventListener('input', e => {
     render();
     const inp = document.getElementById('searchBox');
     if (inp) { inp.focus(); inp.setSelectionRange(p, p); }
+  }
+});
+
+document.getElementById('content').addEventListener('change', e => {
+  if (e.target.id === 'mobileDateInput' && e.target.value) {
+    selectDate(e.target.value);
   }
 });
 

@@ -37,6 +37,49 @@ export const API = {
     return structuredClone(ensurePreview());
   },
 
+  async getDay(dateKey) {
+    if (native) return window.OpalAPI.getDay(dateKey);
+    const st = ensurePreview();
+    if (dateKey === st.today.dateKey) return structuredClone(st.today);
+    const found = st.allDaysMap?.[dateKey];
+    if (found) return structuredClone(found);
+    return {
+      dateKey, totalSec: 0, switches: 0, hourly: new Array(24).fill(0),
+      focusScore: 100, productiveSec: 0, distractionSec: 0, categoryTotals: {}, apps: [], domains: []
+    };
+  },
+
+  async getRange(startKey, endKey) {
+    if (native) return window.OpalAPI.getRange(startKey, endKey);
+    const st = ensurePreview();
+    const start = new Date(startKey + 'T12:00:00');
+    const end = new Date(endKey + 'T12:00:00');
+    const from = start <= end ? start : end;
+    const to = start <= end ? end : start;
+    const diff = Math.min(3650, Math.max(0, Math.round((to - from) / 86400000)) + 1);
+    const days = [];
+    for (let i = 0; i < diff; i++) {
+      const d = new Date(from); d.setDate(d.getDate() + i);
+      const k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const found = st.allDaysMap?.[k];
+      days.push({
+        dateKey: k,
+        totalSec: found?.totalSec || 0,
+        focusScore: found?.focusScore || 75,
+        productiveSec: found?.productiveSec || 0,
+        distractionSec: found?.distractionSec || 0,
+        switches: found?.switches || 0
+      });
+    }
+    const totalSec = days.reduce((s, d) => s + d.totalSec, 0);
+    const active = Math.max(1, days.filter(d => d.totalSec > 0).length);
+    return {
+      ...structuredClone(st.month),
+      startKey, endKey, numDays: diff, activeDays: active,
+      totalSec, avgDailySec: Math.round(totalSec / active), days
+    };
+  },
+
   async updateSettings(patch) {
     if (native) return window.OpalAPI.updateSettings(patch);
     const st = ensurePreview();
