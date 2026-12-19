@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.GradientDrawable;
@@ -169,66 +170,10 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void openConnectDialog(final String currentUrl, final String currentPin) {
             runOnUiThread(() -> {
-                LinearLayout layout = new LinearLayout(MainActivity.this);
-                layout.setOrientation(LinearLayout.VERTICAL);
-                layout.setPadding(dp(20), dp(14), dp(20), dp(6));
-                layout.setBackgroundColor(Color.parseColor("#0c0c14"));
-
-                TextView ipLabel = new TextView(MainActivity.this);
-                ipLabel.setText("PC-IP-Adresse (z. B. 192.168.178.42)");
-                ipLabel.setTextColor(Color.parseColor("#a1a1b5"));
-                ipLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-                ipLabel.setPadding(0, 0, 0, dp(6));
-                layout.addView(ipLabel);
-
-                String cleanUrl = currentUrl == null ? "" : currentUrl
-                    .replaceFirst("^https?://", "")
-                    .replaceFirst(":47322/?$", "");
-                final EditText ipInput = createDarkEditText(
-                    "192.168.178.42",
-                    cleanUrl,
-                    InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI,
-                    80
-                );
-                layout.addView(ipInput);
-
-                TextView pinLabel = new TextView(MainActivity.this);
-                pinLabel.setText("6-stelliger Verbindungs-PIN");
-                pinLabel.setTextColor(Color.parseColor("#a1a1b5"));
-                pinLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-                pinLabel.setPadding(0, dp(14), 0, dp(6));
-                layout.addView(pinLabel);
-
-                final EditText pinInput = createDarkEditText(
-                    "123456",
-                    currentPin == null ? "" : currentPin,
-                    InputType.TYPE_CLASS_NUMBER,
-                    6
-                );
-                pinInput.setGravity(Gravity.CENTER_VERTICAL);
-                layout.addView(pinInput);
-
-                AlertDialog dialog = new AlertDialog.Builder(MainActivity.this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                    .setTitle("Mit Windows-PC verbinden")
-                    .setView(layout)
-                    .setPositiveButton("Verbinden", (d, which) -> {
-                        String url = ipInput.getText().toString().trim();
-                        String pin = pinInput.getText().toString().trim();
-                        String jsUrl = JSONObject.quote(url);
-                        String jsPin = JSONObject.quote(pin);
-                        webView.evaluateJavascript(
-                            "window.onNativeConnect && window.onNativeConnect(" + jsUrl + ", " + jsPin + ");",
-                            null
-                        );
-                    })
-                    .setNegativeButton("Abbrechen", null)
-                    .create();
-
-                if (dialog.getWindow() != null) {
-                    dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-                }
-                dialog.show();
-                showSoftKeyboard(ipInput);
+                Intent intent = new Intent(MainActivity.this, ConnectActivity.class);
+                intent.putExtra(ConnectActivity.EXTRA_URL, currentUrl == null ? "" : currentUrl);
+                intent.putExtra(ConnectActivity.EXTRA_PIN, currentPin == null ? "" : currentPin);
+                startActivityForResult(intent, 1001);
             });
         }
 
@@ -267,6 +212,21 @@ public class MainActivity extends Activity {
                 dialog.show();
                 showSoftKeyboard(qInput);
             });
+        }
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == 1001 && resultCode == RESULT_OK && data != null && webView != null) {
+            String url = data.getStringExtra(ConnectActivity.EXTRA_URL);
+            String pin = data.getStringExtra(ConnectActivity.EXTRA_PIN);
+            String jsUrl = JSONObject.quote(url == null ? "" : url);
+            String jsPin = JSONObject.quote(pin == null ? "" : pin);
+            webView.evaluateJavascript(
+                "window.onNativeConnect && window.onNativeConnect(" + jsUrl + ", " + jsPin + ");",
+                null
+            );
         }
     }
 
