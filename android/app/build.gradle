@@ -4,14 +4,14 @@ plugins {
 
 android {
     namespace 'com.opaltrack.mobile'
-    compileSdk 35
+    compileSdk 34
 
     defaultConfig {
         applicationId "com.opaltrack.mobile"
         minSdk 26
-        targetSdk 35
-        versionCode 2
-        versionName "1.1.0"
+        targetSdk 34
+        versionCode 3
+        versionName "1.1.1"
     }
 
     buildTypes {

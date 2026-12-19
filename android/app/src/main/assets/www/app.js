@@ -164,7 +164,11 @@ async function syncNow(silent = false) {
       state.online = true;
       saveCache(json);
       updateHeader();
-      render();
+      const activeTag = document.activeElement?.tagName;
+      const isTyping = activeTag === 'INPUT' || activeTag === 'TEXTAREA' || activeTag === 'SELECT';
+      if (!silent || (!isTyping && state.tab !== 'connect')) {
+        render();
+      }
       if (!silent) toast('Mit PC synchronisiert!');
       return true;
     }
