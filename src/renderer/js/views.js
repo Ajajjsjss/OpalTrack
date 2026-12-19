@@ -774,6 +774,40 @@ export function renderSettingsView(state) {
       </div>
     </div>
 
+    <div class="glass-card" style="margin-bottom: 16px;">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Android Handy-Sync (WLAN)</h2>
+          <p class="card-sub">Sieh deine PC-Bildschirmzeit, Apps, Webseiten &amp; Berichte live auf deinem Android-Handy</p>
+        </div>
+        <button class="switch" role="switch" aria-checked="${s.syncEnabled !== false ? 'true' : 'false'}" data-setting-toggle="syncEnabled">
+          <span class="switch__thumb"></span>
+        </button>
+      </div>
+      <div class="grid-2" style="margin-bottom: 8px;">
+        <div style="padding: 13px 15px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">PC-Adresse (im selben WLAN)</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <code class="tnum" id="syncUrlText" style="font-size: 14px; font-weight: 600; color: var(--accent-2);">${escapeHtml(dashboard.syncInfo?.url || 'http://192.168.x.x:47322')}</code>
+            <button class="btn btn--sm" data-copy-text="${escapeHtml(dashboard.syncInfo?.url || '')}" type="button">Kopieren</button>
+          </div>
+        </div>
+        <div style="padding: 13px 15px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);">
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Verbindungs-PIN (6-stellig)</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <code class="tnum" id="syncPinText" style="font-size: 16px; font-weight: 700; letter-spacing: 0.14em; color: var(--text-primary);">${escapeHtml(dashboard.syncInfo?.pin || s.syncPin || '------')}</code>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn--sm" data-copy-text="${escapeHtml(dashboard.syncInfo?.pin || s.syncPin || '')}" type="button">Kopieren</button>
+              <button class="btn btn--sm" id="regenSyncPinBtn" type="button" title="Neuen PIN erzeugen">${icon('reset', 13)}</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div style="font-size: 12px; color: var(--text-muted);">
+        Öffne die <strong>OpalTrack Android App</strong> (oder im Handy-Browser direkt die Adresse oben) und gib die PC-Adresse sowie den 6-stelligen PIN ein. Alle Daten bleiben 100 % lokal in deinem WLAN.
+      </div>
+    </div>
+
     <div class="glass-card">
       <div class="card-head">
         <div>

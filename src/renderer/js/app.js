@@ -487,6 +487,23 @@ function bindGlobalEvents() {
       return;
     }
 
+    const copyBtn = e.target.closest('[data-copy-text]');
+    if (copyBtn) {
+      const txt = copyBtn.getAttribute('data-copy-text');
+      if (txt && navigator.clipboard) {
+        await navigator.clipboard.writeText(txt).catch(() => {});
+        toast(`Kopiert: ${txt}`);
+      }
+      return;
+    }
+
+    if (e.target.closest('#regenSyncPinBtn')) {
+      await API.regenerateSyncPin();
+      toast('Neuer Verbindungs-PIN generiert');
+      await refreshDashboard(true);
+      return;
+    }
+
     if (e.target.closest('#openExtFolderBtn')) {
       const res = await API.openExtensionFolder();
       toast(res?.path ? `Extension-Ordner: ${res.path}` : 'Ordner geöffnet');

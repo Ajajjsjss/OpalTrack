@@ -1,0 +1,4 @@
+com.opaltrack.mobile:string/app_name = 0x7f020000
+com.opaltrack.mobile:mipmap/ic_launcher_round = 0x7f010001
+com.opaltrack.mobile:style/Theme.OpalTrack = 0x7f030000
+com.opaltrack.mobile:mipmap/ic_launcher = 0x7f010000

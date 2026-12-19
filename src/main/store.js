@@ -41,6 +41,8 @@ function getDefaultData() {
       glassIntensity: 'high',
       notificationsEnabled: true,
       limitWarningPercent: 80,
+      syncEnabled: true,
+      syncPin: '',
       excludedApps: ['lockapp', 'screensaver', 'dwm', 'opaltrack'],
       excludedDomains: []
     },

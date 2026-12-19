@@ -11,6 +11,7 @@ const { UsageStore } = require('./store');
 const { BrowserBridge } = require('./browser-bridge');
 const { LimitsMonitor } = require('./limits');
 const { ActiveTracker } = require('./tracker');
+const { SyncServer } = require('./sync-server');
 
 const isDev = process.argv.includes('--dev');
 const startHiddenArg = process.argv.includes('--hidden');
@@ -21,6 +22,8 @@ let store = null;
 let browserBridge = null;
 let limitsMonitor = null;
 let tracker = null;
+let syncServer = null;
+let latestLiveTick = null;
 let isQuitting = false;
 let lastTrayUpdateTs = 0;
 
@@ -195,6 +198,8 @@ function registerIPC() {
       ...store.getDashboardPayload(),
       extensionConnected: Boolean(browserBridge?.connected),
       extensionPath: getExtensionPath(),
+      syncInfo: syncServer ? syncServer.getInfo() : null,
+      liveActivity: latestLiveTick,
       platform: process.platform,
       version: app.getVersion(),
       dataFilePath: store.filePath
@@ -206,8 +211,17 @@ function registerIPC() {
     if (patch && Object.prototype.hasOwnProperty.call(patch, 'autostart')) {
       applyAutostart(patch.autostart);
     }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'syncEnabled')) {
+      syncServer?.applySetting(patch.syncEnabled);
+    }
     rebuildTrayMenu();
     return updated;
+  });
+
+  ipcMain.handle('opal:regenerate-sync-pin', () => {
+    if (!syncServer) return null;
+    syncServer.regeneratePin();
+    return syncServer.getInfo();
   });
 
   ipcMain.handle('opal:upsert-limit', (_event, limit) => store.upsertLimit(limit));
@@ -309,7 +323,8 @@ app.whenReady().then(() => {
       try { return powerMonitor.getSystemIdleTime(); } catch { return 0; }
     },
     onTick: info => {
-      mainWindow?.webContents.send('opal:live-tick', info);
+      latestLiveTick = { ...info, updatedAt: Date.now() };
+      mainWindow?.webContents.send('opal:live-tick', latestLiveTick);
       const now = Date.now();
       if (now - lastTrayUpdateTs > 30000) {
         lastTrayUpdateTs = now;
@@ -318,6 +333,12 @@ app.whenReady().then(() => {
     }
   });
   tracker.start();
+
+  syncServer = new SyncServer({
+    store,
+    getLiveState: () => latestLiveTick
+  });
+  syncServer.start();
 
   registerIPC();
   createTray();
@@ -333,6 +354,7 @@ app.on('before-quit', () => {
   isQuitting = true;
   tracker?.stop();
   browserBridge?.stop();
+  syncServer?.stop();
   store?.saveNow();
 });
 

@@ -1,0 +1,7 @@
+com.opaltrack.mobile.app-pngs-0 /home/antigravity/OpalTrack/android/app/build/generated/res/pngs/release
+com.opaltrack.mobile.app-resValues-1 /home/antigravity/OpalTrack/android/app/build/generated/res/resValues/release
+com.opaltrack.mobile.app-packageReleaseResources-2 /home/antigravity/OpalTrack/android/app/build/intermediates/incremental/release/packageReleaseResources/merged.dir
+com.opaltrack.mobile.app-packageReleaseResources-3 /home/antigravity/OpalTrack/android/app/build/intermediates/incremental/release/packageReleaseResources/stripped.dir
+com.opaltrack.mobile.app-release-4 /home/antigravity/OpalTrack/android/app/build/intermediates/merged_res/release/mergeReleaseResources
+com.opaltrack.mobile.app-main-5 /home/antigravity/OpalTrack/android/app/src/main/res
+com.opaltrack.mobile.app-release-6 /home/antigravity/OpalTrack/android/app/src/release/res

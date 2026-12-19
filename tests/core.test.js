@@ -16,6 +16,7 @@ const {
 } = require('../src/main/categories');
 const { UsageStore, getDateKey } = require('../src/main/store');
 const { LimitsMonitor } = require('../src/main/limits');
+const { SyncServer } = require('../src/main/sync-server');
 
 test('categories: process normalization & friendly names', () => {
   assert.equal(normalizeProcessName('Code.EXE'), 'code');
@@ -87,5 +88,44 @@ test('UsageStore: record ticks, summaries, atomic persistence & CSV export', () 
   assert.equal(alerts.length, 2);
   assert.equal(alerts[1].type, 'focus-distraction');
 
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('SyncServer: PIN auth protects /api/sync and returns live dashboard payload', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'opaltrack-sync-'));
+  const store = new UsageStore(path.join(tmpDir, 'data.json'));
+  store.recordTick({ processName: 'Code.exe', windowTitle: 'app.js', seconds: 300 });
+  const server = new SyncServer({
+    store,
+    getLiveState: () => ({ processName: 'Code', domain: null, isIdle: false }),
+    port: 0 // ephemeral port
+  });
+  server.start();
+  await new Promise(resolve => server.server.once('listening', resolve));
+  const port = server.server.address().port;
+  const info = server.getInfo();
+  assert.equal(info.pin.length, 6);
+
+  // Ping works without PIN
+  const pingRes = await fetch(`http://127.0.0.1:${port}/api/ping`);
+  assert.equal(pingRes.status, 200);
+  const pingJson = await pingRes.json();
+  assert.equal(pingJson.app, 'OpalTrack');
+
+  // Sync without PIN is rejected (401)
+  const unauthRes = await fetch(`http://127.0.0.1:${port}/api/sync`);
+  assert.equal(unauthRes.status, 401);
+
+  // Sync with valid PIN returns full data + liveActivity
+  const authRes = await fetch(`http://127.0.0.1:${port}/api/sync`, {
+    headers: { 'X-Opal-Pin': info.pin }
+  });
+  assert.equal(authRes.status, 200);
+  const data = await authRes.json();
+  assert.equal(data.ok, true);
+  assert.equal(data.today.totalSec, 300);
+  assert.equal(data.liveActivity.processName, 'Code');
+
+  server.stop();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });

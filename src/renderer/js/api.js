@@ -119,6 +119,14 @@ export const API = {
     return { ok: true, path: ensurePreview().extensionPath };
   },
 
+  async regenerateSyncPin() {
+    if (native) return window.OpalAPI.regenerateSyncPin();
+    const st = ensurePreview();
+    st.settings.syncPin = String(Math.floor(100000 + Math.random() * 900000));
+    savePreviewState(st);
+    return { enabled: true, running: true, url: 'http://192.168.178.42:47322', pin: st.settings.syncPin };
+  },
+
   async clearData() {
     if (native) return window.OpalAPI.clearData();
     localStorage.removeItem(STORAGE_KEY);

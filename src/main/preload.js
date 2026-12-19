@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('OpalAPI', {
   exportCSV: dateKey => ipcRenderer.invoke('opal:export-csv', dateKey),
   exportJSON: () => ipcRenderer.invoke('opal:export-json'),
   openExtensionFolder: () => ipcRenderer.invoke('opal:open-extension-folder'),
+  regenerateSyncPin: () => ipcRenderer.invoke('opal:regenerate-sync-pin'),
   clearData: () => ipcRenderer.invoke('opal:clear-data'),
   minimize: () => ipcRenderer.invoke('opal:win-minimize'),
   maximize: () => ipcRenderer.invoke('opal:win-maximize'),

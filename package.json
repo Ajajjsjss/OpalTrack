@@ -41,6 +41,10 @@
       {
         "from": "src/main/win-helper.ps1",
         "to": "win-helper.ps1"
+      },
+      {
+        "from": "android/app/src/main/assets/www",
+        "to": "mobile-web"
       }
     ],
     "win": {
