@@ -2,89 +2,122 @@ package com.opaltrack.mobile;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
-import android.app.AlertDialog;
-import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
-import android.text.InputFilter;
-import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowInsets;
-import android.view.WindowManager;
-import android.view.inputmethod.InputMethodManager;
-import android.webkit.ConsoleMessage;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.widget.EditText;
-import android.widget.FrameLayout;
+import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import org.json.JSONObject;
 
+/**
+ * Hosts the OpalTrack dark glass dashboard WebView with a guaranteed native
+ * Android top bar ("PC" button always opens the pure-native ConnectActivity).
+ */
 public class MainActivity extends Activity {
     private WebView webView;
+    private String pcUrl = "";
+    private String pcPin = "";
+    private boolean demoMode = false;
 
-    @SuppressLint({"SetJavaScriptEnabled", "ClickableViewAccessibility", "AddJavascriptInterface"})
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_DIP, v, getResources().getDisplayMetrics()
+        );
+    }
+
+    private void openConnectScreen() {
+        Intent i = new Intent(this, ConnectActivity.class);
+        i.putExtra(ConnectActivity.EXTRA_FORCE, true);
+        startActivity(i);
+    }
+
+    @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
+        SharedPreferences prefs = getSharedPreferences(ConnectActivity.PREFS, MODE_PRIVATE);
+        demoMode = getIntent().getBooleanExtra(ConnectActivity.EXTRA_DEMO, false);
+        pcUrl = getIntent().getStringExtra(ConnectActivity.KEY_URL);
+        if (pcUrl == null) pcUrl = prefs.getString(ConnectActivity.KEY_URL, "");
+        pcPin = getIntent().getStringExtra(ConnectActivity.KEY_PIN);
+        if (pcPin == null) pcPin = prefs.getString(ConnectActivity.KEY_PIN, "");
+
         Window window = getWindow();
         window.setStatusBarColor(Color.parseColor("#050507"));
         window.setNavigationBarColor(Color.parseColor("#07070b"));
-        window.setSoftInputMode(
-            WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE |
-            WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
-        );
 
-        FrameLayout root = new FrameLayout(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(Color.parseColor("#050507"));
-        root.setLayoutParams(new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT
-        ));
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             root.setOnApplyWindowInsetsListener((v, insets) -> {
                 Insets bars = insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
                 Insets ime = insets.getInsets(WindowInsets.Type.ime());
-                int bottom = Math.max(bars.bottom, ime.bottom);
-                v.setPadding(bars.left, bars.top, bars.right, bottom);
+                v.setPadding(bars.left, bars.top, bars.right, Math.max(bars.bottom, ime.bottom));
                 return insets;
             });
-        } else {
-            root.setFitsSystemWindows(true);
         }
 
+        // Guaranteed native Android top control strip (works even if WebView is ignored)
+        LinearLayout topStrip = new LinearLayout(this);
+        topStrip.setOrientation(LinearLayout.HORIZONTAL);
+        topStrip.setGravity(Gravity.CENTER_VERTICAL);
+        topStrip.setPadding(dp(12), dp(6), dp(12), dp(6));
+        topStrip.setBackgroundColor(Color.parseColor("#0a0a12"));
+
+        TextView label = new TextView(this);
+        label.setText(demoMode ? "OpalTrack v1.3.0 • Demo" : "OpalTrack v1.3.0");
+        label.setTextColor(Color.parseColor("#9898ad"));
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        label.setTypeface(Typeface.DEFAULT_BOLD);
+        LinearLayout.LayoutParams lblLp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        label.setLayoutParams(lblLp);
+        topStrip.addView(label);
+
+        Button switchPcBtn = new Button(this);
+        switchPcBtn.setText("PC IP / PIN");
+        switchPcBtn.setAllCaps(false);
+        switchPcBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        switchPcBtn.setTextColor(Color.parseColor("#f5f5f9"));
+        GradientDrawable btnBg = new GradientDrawable();
+        btnBg.setColor(Color.parseColor("#1f1f33"));
+        btnBg.setCornerRadius(dp(8));
+        btnBg.setStroke(dp(1), Color.parseColor("#4a4a70"));
+        switchPcBtn.setBackground(btnBg);
+        switchPcBtn.setPadding(dp(12), dp(4), dp(12), dp(4));
+        switchPcBtn.setMinimumHeight(dp(30));
+        switchPcBtn.setOnClickListener(v -> openConnectScreen());
+        topStrip.addView(switchPcBtn);
+
+        root.addView(topStrip);
+
         webView = new WebView(this);
-        webView.setLayoutParams(new FrameLayout.LayoutParams(
-            FrameLayout.LayoutParams.MATCH_PARENT,
-            FrameLayout.LayoutParams.MATCH_PARENT
+        webView.setLayoutParams(new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f
         ));
         webView.setBackgroundColor(Color.parseColor("#050507"));
         webView.setOverScrollMode(View.OVER_SCROLL_NEVER);
         webView.setFocusable(true);
         webView.setFocusableInTouchMode(true);
-        webView.setOnTouchListener((v, event) -> {
-            if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP) {
-                if (!v.hasFocus()) {
-                    v.requestFocus();
-                }
-            }
-            return false;
-        });
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -96,180 +129,50 @@ public class MainActivity extends Activity {
         settings.setAllowUniversalAccessFromFileURLs(true);
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
         settings.setCacheMode(WebSettings.LOAD_DEFAULT);
-        settings.setLoadWithOverviewMode(true);
-        settings.setUseWideViewPort(true);
 
-        // Native Android EditText bridge — guaranteed keyboard input on ALL Android phones
         webView.addJavascriptInterface(new OpalNativeBridge(), "OpalNative");
-
-        webView.setWebViewClient(new WebViewClient());
-        webView.setWebChromeClient(new WebChromeClient() {
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setWebViewClient(new WebViewClient() {
             @Override
-            public boolean onConsoleMessage(ConsoleMessage consoleMessage) {
-                return super.onConsoleMessage(consoleMessage);
+            public void onPageFinished(WebView view, String url) {
+                super.onPageFinished(view, url);
+                if (demoMode) {
+                    view.evaluateJavascript("window.onNativeDemo && window.onNativeDemo();", null);
+                } else if (!pcUrl.isEmpty() && !pcPin.isEmpty()) {
+                    String jsUrl = JSONObject.quote(pcUrl);
+                    String jsPin = JSONObject.quote(pcPin);
+                    view.evaluateJavascript(
+                        "window.onNativeConnect && window.onNativeConnect(" + jsUrl + ", " + jsPin + ");",
+                        null
+                    );
+                }
             }
         });
 
         root.addView(webView);
         setContentView(root);
-        webView.requestFocus(View.FOCUS_DOWN);
-
-        if (savedInstanceState == null) {
-            webView.loadUrl("file:///android_asset/www/index.html");
-        } else {
-            webView.restoreState(savedInstanceState);
-        }
-    }
-
-    private int dp(int value) {
-        return (int) TypedValue.applyDimension(
-            TypedValue.COMPLEX_UNIT_DIP, value, getResources().getDisplayMetrics()
-        );
-    }
-
-    private EditText createDarkEditText(String hint, String initialText, int inputType, int maxLen) {
-        EditText et = new EditText(this);
-        et.setHint(hint);
-        et.setHintTextColor(Color.parseColor("#7a7a92"));
-        et.setTextColor(Color.parseColor("#f5f5f9"));
-        et.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        et.setSingleLine(true);
-        et.setInputType(inputType);
-        et.setPadding(dp(14), dp(12), dp(14), dp(12));
-        if (maxLen > 0) {
-            et.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLen)});
-        }
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(Color.parseColor("#181826"));
-        bg.setCornerRadius(dp(12));
-        bg.setStroke(dp(1), Color.parseColor("#3a3a55"));
-        et.setBackground(bg);
-        if (initialText != null && !initialText.isEmpty()) {
-            et.setText(initialText);
-            et.setSelection(initialText.length());
-        }
-        return et;
-    }
-
-    private void showSoftKeyboard(final View view) {
-        view.requestFocus();
-        view.postDelayed(() -> {
-            InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
-            if (imm != null) {
-                imm.showSoftInput(view, InputMethodManager.SHOW_IMPLICIT);
-            }
-        }, 120);
+        webView.loadUrl("file:///android_asset/www/index.html");
     }
 
     private class OpalNativeBridge {
         @JavascriptInterface
-        public boolean isNativeAndroid() {
-            return true;
-        }
+        public boolean isNativeAndroid() { return true; }
 
         @JavascriptInterface
         public void openConnectDialog(final String currentUrl, final String currentPin) {
-            runOnUiThread(() -> {
-                Intent intent = new Intent(MainActivity.this, ConnectActivity.class);
-                intent.putExtra(ConnectActivity.EXTRA_URL, currentUrl == null ? "" : currentUrl);
-                intent.putExtra(ConnectActivity.EXTRA_PIN, currentPin == null ? "" : currentPin);
-                startActivityForResult(intent, 1001);
-            });
-        }
-
-        @JavascriptInterface
-        public void openSearchDialog(final String currentQuery) {
-            runOnUiThread(() -> {
-                LinearLayout layout = new LinearLayout(MainActivity.this);
-                layout.setOrientation(LinearLayout.VERTICAL);
-                layout.setPadding(dp(20), dp(14), dp(20), dp(6));
-                layout.setBackgroundColor(Color.parseColor("#0c0c14"));
-
-                final EditText qInput = createDarkEditText(
-                    "Suchen...",
-                    currentQuery == null ? "" : currentQuery,
-                    InputType.TYPE_CLASS_TEXT,
-                    80
-                );
-                layout.addView(qInput);
-
-                AlertDialog dialog = new AlertDialog.Builder(MainActivity.this, AlertDialog.THEME_DEVICE_DEFAULT_DARK)
-                    .setTitle("Suchen")
-                    .setView(layout)
-                    .setPositiveButton("Filtern", (d, which) -> {
-                        String q = JSONObject.quote(qInput.getText().toString().trim());
-                        webView.evaluateJavascript("window.onNativeSearch && window.onNativeSearch(" + q + ");", null);
-                    })
-                    .setNeutralButton("Löschen", (d, which) ->
-                        webView.evaluateJavascript("window.onNativeSearch && window.onNativeSearch('');", null)
-                    )
-                    .setNegativeButton("Abbrechen", null)
-                    .create();
-
-                if (dialog.getWindow() != null) {
-                    dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_VISIBLE);
-                }
-                dialog.show();
-                showSoftKeyboard(qInput);
-            });
-        }
-    }
-
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode == 1001 && resultCode == RESULT_OK && data != null && webView != null) {
-            String url = data.getStringExtra(ConnectActivity.EXTRA_URL);
-            String pin = data.getStringExtra(ConnectActivity.EXTRA_PIN);
-            String jsUrl = JSONObject.quote(url == null ? "" : url);
-            String jsPin = JSONObject.quote(pin == null ? "" : pin);
-            webView.evaluateJavascript(
-                "window.onNativeConnect && window.onNativeConnect(" + jsUrl + ", " + jsPin + ");",
-                null
-            );
-        }
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (webView != null) {
-            webView.onResume();
-            webView.requestFocus();
-        }
-    }
-
-    @Override
-    protected void onPause() {
-        if (webView != null) {
-            webView.onPause();
-        }
-        super.onPause();
-    }
-
-    @Override
-    protected void onSaveInstanceState(Bundle outState) {
-        super.onSaveInstanceState(outState);
-        if (webView != null) {
-            webView.saveState(outState);
+            runOnUiThread(() -> openConnectScreen());
         }
     }
 
     @Override
     public void onBackPressed() {
-        if (webView != null && webView.canGoBack()) {
-            webView.goBack();
-        } else {
-            super.onBackPressed();
-        }
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
     }
 
     @Override
     protected void onDestroy() {
-        if (webView != null) {
-            webView.destroy();
-            webView = null;
-        }
+        if (webView != null) { webView.destroy(); webView = null; }
         super.onDestroy();
     }
 }

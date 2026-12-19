@@ -12,9 +12,9 @@
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true">
         <activity
-            android:name=".MainActivity"
+            android:name=".ConnectActivity"
             android:exported="true"
-            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:theme="@style/Theme.OpalTrack"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -22,9 +22,9 @@
             </intent-filter>
         </activity>
         <activity
-            android:name=".ConnectActivity"
+            android:name=".MainActivity"
             android:exported="false"
-            android:theme="@style/Theme.OpalTrack"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize" />
     </application>
 </manifest>

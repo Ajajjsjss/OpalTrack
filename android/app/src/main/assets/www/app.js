@@ -692,6 +692,13 @@ window.onNativeSearch = function(query) {
   render();
 };
 
+window.onNativeDemo = function() {
+  state.data = createDemoData();
+  state.online = false;
+  state.tab = 'overview';
+  render();
+};
+
 document.getElementById('content').addEventListener('submit', async e => {
   if (e.target.id === 'connectForm') {
     e.preventDefault();
