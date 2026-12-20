@@ -177,20 +177,20 @@ export function renderDashboardView(state) {
 
           <div class="split-bar-wrap">
             ${(() => {
-              const total = Math.max(1, today.totalSec);
               const commSec = today.categoryTotals?.communication || 0;
-              const pPct = Math.round((today.productiveSec / total) * 100);
-              const cPct = Math.round((commSec / total) * 100);
-              const dPct = Math.min(100, Math.round((today.distractionSec / total) * 100));
+              const sum = Math.max(1, (today.productiveSec || 0) + commSec + (today.distractionSec || 0));
+              const pPct = Math.round(((today.productiveSec || 0) / sum) * 100);
+              const cPct = Math.round((commSec / sum) * 100);
+              const dPct = Math.max(0, 100 - pPct - cPct);
               return `
-                <div class="split-bar" title="Produktiv ${pPct}% • Kommunikation ${cPct}% • Ablenkung ${dPct}%">
+                <div class="split-bar" title="Produktiv ${pPct}% • Chat ${cPct}% • Ablenkung ${dPct}%">
                   <div class="split-seg split-seg--prod" style="width:${Math.max(today.productiveSec ? 2 : 0, pPct)}%"></div>
                   <div class="split-seg split-seg--comm" style="width:${Math.max(commSec ? 2 : 0, cPct)}%"></div>
                   <div class="split-seg split-seg--dist" style="width:${Math.max(today.distractionSec ? 2 : 0, dPct)}%"></div>
                 </div>
                 <div class="split-legend">
                   <span class="split-legend-item"><span class="split-dot" style="background:#8b5cf6"></span>Produktiv ${pPct}%</span>
-                  <span class="split-legend-item"><span class="split-dot" style="background:#34d399"></span>Kommunikation ${cPct}%</span>
+                  <span class="split-legend-item"><span class="split-dot" style="background:#34d399"></span>Chat ${cPct}%</span>
                   <span class="split-legend-item"><span class="split-dot" style="background:#fb7185"></span>Ablenkung ${dPct}%</span>
                 </div>
               `;
