@@ -548,25 +548,22 @@ export function renderFocusView(state) {
     </div>
 
     <div class="grid-main-side">
-      <div class="glass-card glass-card--hero">
+      <div class="glass-card glass-card--hero" style="padding: 26px;">
         <div class="card-head">
           <div>
             <h2 class="card-title">Fokus-Timer</h2>
             <p class="card-sub">Warnt dich sanft bei Social Media, Gaming &amp; Streaming</p>
           </div>
-          <span class="badge" style="color:${focus.running ? '#34d399' : 'var(--text-secondary)'};">
-            <span class="badge__dot" style="background:${focus.running ? '#34d399' : '#71717a'};"></span>
+          <span class="badge" style="color:${focus.running ? '#10b981' : 'var(--inv-muted)'}; background: rgba(128,128,145,0.14); border-color: transparent;">
+            <span class="badge__dot" style="background:${focus.running ? '#10b981' : '#71717a'};"></span>
             ${focus.running ? 'Aktiv' : 'Bereit'}
           </span>
         </div>
 
         <div class="focus-stage">
-          <div class="focus-ring-wrap">
-            ${renderFocusTimerRing(progress)}
-            <div class="focus-ring-center">
-              <div class="focus-timer-digits" id="focusTimerDigits">${formatMMSS(focus.remainingSec)}</div>
-              <div class="focus-timer-label">${escapeHtml(focus.label)}</div>
-            </div>
+          <div class="tracker-gauge-wrap" style="max-width: 240px; margin: 6px auto 12px;">
+            ${renderSemicircleGauge(focus.running || focus.remainingSec < focus.totalSec ? progress : 0.68)}
+            <div class="tracker-digits" id="focusTimerDigits" style="font-size: 40px; bottom: 4px;">${formatMMSS(focus.remainingSec)}</div>
           </div>
 
           <div class="focus-presets">
@@ -577,16 +574,16 @@ export function renderFocusView(state) {
             `).join('')}
           </div>
 
-          <div style="width: 100%; max-width: 280px; margin-bottom: 16px;">
+          <div style="width: 100%; max-width: 280px; margin-bottom: 18px;">
             <input class="input" id="focusLabelInput" type="text" placeholder="Woran arbeitest du?" value="${escapeHtml(focus.label)}" style="text-align:center;" />
           </div>
 
           <div class="focus-controls">
-            <button class="btn btn--primary btn--lg" id="focusToggleBtn">
-              ${focus.running ? icon('pause', 16) + ' Pausieren' : icon('play', 16) + ' Fokus starten'}
+            <button class="circle-btn circle-btn--dark" id="focusToggleBtn" style="width:52px;height:52px;" title="${focus.running ? 'Pausieren' : 'Starten'}" type="button">
+              ${focus.running ? icon('pause', 19) : icon('play', 19)}
             </button>
-            <button class="btn btn--lg" id="focusResetBtn" title="Zurücksetzen">
-              ${icon('reset', 16)}
+            <button class="circle-btn circle-btn--orange" id="focusResetBtn" style="width:52px;height:52px;" title="Zurücksetzen" type="button">
+              ${icon('reset', 19)}
             </button>
           </div>
         </div>
@@ -856,11 +853,10 @@ export function renderSettingsView(state) {
           </div>
         </div>
         <div class="field" style="margin-bottom: 0;">
-          <label class="field-label">Liquid-Glass Intensität</label>
+          <label class="field-label">Erscheinungsbild</label>
           <div class="segmented">
-            <button class="segmented__btn ${s.glassIntensity === 'ultra' ? 'is-active' : ''}" data-set-glass="ultra">Ultra Glas</button>
-            <button class="segmented__btn ${s.glassIntensity === 'high' ? 'is-active' : ''}" data-set-glass="high">Ausgewogen</button>
-            <button class="segmented__btn ${s.glassIntensity === 'solid' ? 'is-active' : ''}" data-set-glass="solid">Dezent</button>
+            <button class="segmented__btn ${(s.mode || 'dark') === 'dark' ? 'is-active' : ''}" data-set-mode="dark">Dunkel</button>
+            <button class="segmented__btn ${s.mode === 'light' ? 'is-active' : ''}" data-set-mode="light">Hell</button>
           </div>
         </div>
       </div>

@@ -111,28 +111,27 @@ function updateChrome() {
   const pillText = document.getElementById('trackingStatusText');
   const paused = Boolean(settings?.trackingPaused);
   if (pill) pill.classList.toggle('is-paused', paused);
-  if (pillText) pillText.textContent = paused ? 'Tracking pausiert' : 'Tracking aktiv';
+  if (pillText) pillText.textContent = paused ? 'Pausiert' : 'Aktiv';
 
-  // Titlebar Update indicator
+  // Titlebar Update dot indicator
   const updDot = document.getElementById('updateDot');
-  const updText = document.getElementById('titlebarUpdateText');
-  if (updDot && updText) {
+  const updBtn = document.getElementById('titlebarUpdateBtn');
+  if (updDot && updBtn) {
     if (state.update?.downloadedPath) {
+      updDot.style.display = 'block';
       updDot.style.background = '#34d399';
-      updDot.style.boxShadow = '0 0 8px rgba(52,211,153,0.9)';
-      updText.textContent = 'Installieren';
+      updBtn.title = 'Update bereit — klicken zum Installieren';
     } else if (state.update?.info?.available) {
-      updDot.style.background = '#38bdf8';
-      updDot.style.boxShadow = '0 0 8px rgba(56,189,248,0.9)';
-      updText.textContent = `v${state.update.info.latestVersion}`;
+      updDot.style.display = 'block';
+      updDot.style.background = '#ff6a1a';
+      updBtn.title = `Update v${state.update.info.latestVersion} verfügbar`;
     } else if (state.update?.checking) {
+      updDot.style.display = 'block';
       updDot.style.background = '#fbbf24';
-      updDot.style.boxShadow = 'none';
-      updText.textContent = 'Prüfe…';
+      updBtn.title = 'Prüfe auf Updates…';
     } else {
-      updDot.style.background = 'var(--text-faint)';
-      updDot.style.boxShadow = 'none';
-      updText.textContent = 'Update';
+      updDot.style.display = 'none';
+      updBtn.title = 'Nach Updates suchen';
     }
   }
 }
@@ -440,6 +439,7 @@ function bindGlobalEvents() {
 
   document.getElementById('miniScoreCard')?.addEventListener('click', () => navigate('focus'));
   document.getElementById('openCmdkBtn')?.addEventListener('click', openCmdk);
+  document.getElementById('topbarFocusBtn')?.addEventListener('click', () => navigate('focus'));
   document.getElementById('modeToggleBtn')?.addEventListener('click', async () => {
     const nextMode = state.dashboard?.settings?.mode === 'light' ? 'dark' : 'light';
     await API.updateSettings({ mode: nextMode });
@@ -695,6 +695,13 @@ function bindGlobalEvents() {
       toast(key === 'autostart'
         ? (next ? 'Autostart mit Windows aktiviert' : 'Autostart deaktiviert')
         : 'Einstellung gespeichert');
+      await refreshDashboard(true);
+      return;
+    }
+
+    const modeBtn = e.target.closest('[data-set-mode]');
+    if (modeBtn) {
+      await API.updateSettings({ mode: modeBtn.dataset.setMode });
       await refreshDashboard(true);
       return;
     }
