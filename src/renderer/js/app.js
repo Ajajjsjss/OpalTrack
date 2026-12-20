@@ -502,9 +502,15 @@ function bindGlobalEvents() {
     }
   });
 
-  // Hover tooltips for SVG charts
+  // Hover tooltips for SVG charts & cursor-lit glass card spotlight sheen
   const tooltip = document.getElementById('chartTooltip');
   document.addEventListener('mousemove', e => {
+    const card = e.target.closest('.glass-card');
+    if (card) {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${(e.clientX - r.left).toFixed(1)}px`);
+      card.style.setProperty('--my', `${(e.clientY - r.top).toFixed(1)}px`);
+    }
     const target = e.target.closest('[data-tip]');
     if (target && tooltip) {
       tooltip.textContent = target.getAttribute('data-tip');

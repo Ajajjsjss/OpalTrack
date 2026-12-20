@@ -160,56 +160,91 @@ export function renderDashboardView(state) {
       </div>
     </div>
 
-    <div class="kpi-grid">
-      <div class="glass-card glass-card--hero kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">${isToday ? 'Heute gesamt' : 'Gesamt an diesem Tag'}</span>
-          <span class="kpi-icon">${icon('clock', 15)}</span>
+    <div class="bento-hero">
+      <div class="glass-card glass-card--hero hero-main">
+        <div class="hero-left">
+          <div class="hero-eyebrow">
+            <span class="hero-eyebrow-dot" style="${isToday && !settings.trackingPaused ? '' : 'background:var(--text-muted);box-shadow:none;'}"></span>
+            <span>${isToday ? (settings.trackingPaused ? 'Tracking pausiert' : 'Bildschirmzeit heute') : `Verlauf · ${escapeHtml(activeKey)}`}</span>
+          </div>
+          <div class="hero-big-time">${formatDuration(today.totalSec, true)}</div>
+          <div class="hero-sub-row">
+            ${deltaHtml}
+            <span>${isToday ? 'vs. gestern' : 'Archivierter Tag'}</span>
+            <span>•</span>
+            <span>Ziel: ${formatDuration(goalSec, true)} (${goalPct}%)</span>
+          </div>
+
+          <div class="split-bar-wrap">
+            ${(() => {
+              const total = Math.max(1, today.totalSec);
+              const commSec = today.categoryTotals?.communication || 0;
+              const pPct = Math.round((today.productiveSec / total) * 100);
+              const cPct = Math.round((commSec / total) * 100);
+              const dPct = Math.min(100, Math.round((today.distractionSec / total) * 100));
+              return `
+                <div class="split-bar" title="Produktiv ${pPct}% • Kommunikation ${cPct}% • Ablenkung ${dPct}%">
+                  <div class="split-seg split-seg--prod" style="width:${Math.max(today.productiveSec ? 2 : 0, pPct)}%"></div>
+                  <div class="split-seg split-seg--comm" style="width:${Math.max(commSec ? 2 : 0, cPct)}%"></div>
+                  <div class="split-seg split-seg--dist" style="width:${Math.max(today.distractionSec ? 2 : 0, dPct)}%"></div>
+                </div>
+                <div class="split-legend">
+                  <span class="split-legend-item"><span class="split-dot" style="background:#8b5cf6"></span>Produktiv ${pPct}%</span>
+                  <span class="split-legend-item"><span class="split-dot" style="background:#34d399"></span>Kommunikation ${cPct}%</span>
+                  <span class="split-legend-item"><span class="split-dot" style="background:#fb7185"></span>Ablenkung ${dPct}%</span>
+                </div>
+              `;
+            })()}
+          </div>
         </div>
-        <div class="kpi-value">${formatDuration(today.totalSec, true)}</div>
-        <div class="kpi-meta">${deltaHtml}<span>${isToday ? 'vs. gestern' : escapeHtml(activeKey)}</span></div>
+
+        <div class="hero-ring-box">
+          ${renderScoreRing(today.focusScore, 132, 10)}
+          <div class="hero-ring-inner">
+            <div class="hero-ring-num">${today.focusScore}</div>
+            <div class="hero-ring-lbl">Score</div>
+          </div>
+        </div>
       </div>
 
-      <div class="glass-card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Fokus-Score</span>
-          <span class="kpi-icon" style="color: #34d399;">${icon('target', 15)}</span>
+      <div class="hero-stats-grid">
+        <div class="hero-stat-tile">
+          <div class="kpi-top" style="margin-bottom:0">
+            <span class="kpi-label">Produktive Zeit</span>
+            <span class="kpi-icon" style="color:#38bdf8">${icon('zap', 14)}</span>
+          </div>
+          <div class="hero-stat-val">${formatDuration(today.productiveSec, true)}</div>
+          <div class="hero-stat-sub">${prodPct}% der Gesamtzeit</div>
         </div>
-        <div class="kpi-value" style="display:flex; align-items:center; gap:10px;">
-          ${renderScoreRing(today.focusScore, 34, 3.5)}
-          <span>${today.focusScore}</span>
-        </div>
-        <div class="kpi-meta"><span>${today.focusScore >= 75 ? 'Starker Flow-Tag' : today.focusScore >= 50 ? 'Ausgewogen' : 'Viele Ablenkungen'}</span></div>
-      </div>
 
-      <div class="glass-card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">Produktive Zeit</span>
-          <span class="kpi-icon" style="color: #38bdf8;">${icon('zap', 15)}</span>
+        <div class="hero-stat-tile">
+          <div class="kpi-top" style="margin-bottom:0">
+            <span class="kpi-label">Ablenkung</span>
+            <span class="kpi-icon" style="color:#fb7185">${icon('flame', 14)}</span>
+          </div>
+          <div class="hero-stat-val">${formatDuration(today.distractionSec, true)}</div>
+          <div class="hero-stat-sub">${today.totalSec > 0 ? Math.round((today.distractionSec / today.totalSec) * 100) : 0}% Social &amp; Medien</div>
         </div>
-        <div class="kpi-value">${formatDuration(today.productiveSec, true)}</div>
-        <div class="kpi-meta"><span class="delta-pill delta-pill--good">${prodPct}%</span><span>der Gesamtzeit</span></div>
-      </div>
 
-      <div class="glass-card kpi-card">
-        <div class="kpi-top">
-          <span class="kpi-label">App-Wechsel</span>
-          <span class="kpi-icon" style="color: #fbbf24;">${icon('repeat', 15)}</span>
+        <div class="hero-stat-tile">
+          <div class="kpi-top" style="margin-bottom:0">
+            <span class="kpi-label">App-Wechsel</span>
+            <span class="kpi-icon" style="color:#fbbf24">${icon('repeat', 14)}</span>
+          </div>
+          <div class="hero-stat-val">${today.switches}</div>
+          <div class="hero-stat-sub">Ø ${Math.max(1, Math.round(today.totalSec / Math.max(1, today.switches) / 60))} Min. / Wechsel</div>
         </div>
-        <div class="kpi-value">${today.switches}</div>
-        <div class="kpi-meta"><span>Ø ${Math.max(1, Math.round(today.totalSec / Math.max(1, today.switches) / 60))} Min. pro Wechsel</span></div>
-      </div>
-    </div>
 
-    <div class="glass-card" style="margin-bottom: 16px; padding: 16px 20px;">
-      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom: 8px;">
-        <span style="font-size:13px; font-weight:600;">Tagesziel</span>
-        <span class="tnum" style="font-size:12.5px; color: var(--text-secondary);">
-          ${formatDuration(today.totalSec, true)} von ${formatDuration(goalSec, true)} (${goalPct}%)
-        </span>
-      </div>
-      <div class="progress">
-        <div class="progress__fill ${goalPct >= 100 ? 'progress__fill--danger' : goalPct >= 80 ? 'progress__fill--warn' : ''}" style="width: ${goalPct}%;"></div>
+        <div class="hero-stat-tile">
+          <div class="kpi-top" style="margin-bottom:0">
+            <span class="kpi-label">Tagesziel</span>
+            <span class="kpi-icon" style="color:${goalPct >= 100 ? '#fb7185' : '#34d399'}">${icon('target', 14)}</span>
+          </div>
+          <div class="hero-stat-val">${goalPct}%</div>
+          <div class="progress progress--thin" style="margin-top:6px;">
+            <div class="progress__fill ${goalPct >= 100 ? 'progress__fill--danger' : goalPct >= 80 ? 'progress__fill--warn' : ''}" style="width: ${goalPct}%;"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -218,8 +253,16 @@ export function renderDashboardView(state) {
         <div class="card-head">
           <div>
             <h2 class="card-title">Aktivität nach Uhrzeit</h2>
-            <p class="card-sub">Nutzung heute pro Stunde (Hover für Details)</p>
+            <p class="card-sub">Nutzung ${isToday ? 'heute' : 'an diesem Tag'} pro Stunde (Hover für Details)</p>
           </div>
+          ${(() => {
+            const hArr = today.hourly || [];
+            let peakH = -1, peakV = 0;
+            for (let i = 0; i < hArr.length; i++) {
+              if ((hArr[i] || 0) > peakV) { peakV = hArr[i]; peakH = i; }
+            }
+            return peakV > 0 ? `<span class="peak-badge">Peak: ${String(peakH).padStart(2, '0')}:00 (${formatDuration(peakV, true)})</span>` : '';
+          })()}
         </div>
         ${renderHourlyBarChart(today.hourly)}
       </div>

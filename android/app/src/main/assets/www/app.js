@@ -382,15 +382,44 @@ function renderOverview() {
       ${!isToday ? `<button class="date-nav-btn" data-date-today="1" style="width:auto;padding:0 10px;font-size:11.5px;font-weight:600" type="button">Heute</button>` : ''}
     </div>
     <div class="card card-hero">
-      <div style="font-size:12px;color:var(--muted);font-weight:500">${isToday ? 'Heute am PC gesamt' : `PC am ${activeKey}`}</div>
-      <div class="hero-time tnum">${fmt(today.totalSec)}</div>
-      <div style="display:flex;align-items:center;gap:8px;margin-bottom:12px">
-        ${diffPct !== null ? `<span class="delta ${diffPct <= 0 ? 'good' : 'bad'}">${diffPct > 0 ? '+' : ''}${diffPct}%</span><span style="font-size:12px;color:var(--muted)">vs. gestern</span>` : `<span style="font-size:12px;color:var(--muted)">Tagesziel: ${fmt(goal)}</span>`}
+      <div class="hero-flex">
+        <div>
+          <div style="font-size:11.5px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">${isToday ? 'Heute am PC' : `PC am ${activeKey}`}</div>
+          <div class="hero-time tnum">${fmt(today.totalSec)}</div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${diffPct !== null ? `<span class="delta ${diffPct <= 0 ? 'good' : 'bad'}">${diffPct > 0 ? '+' : ''}${diffPct}%</span><span style="font-size:11.5px;color:var(--muted)">vs. gestern</span>` : `<span style="font-size:11.5px;color:var(--muted)">Ziel: ${fmt(goal)} (${goalPct}%)</span>`}
+          </div>
+        </div>
+        <div class="hero-ring-wrap">
+          <svg width="78" height="78" viewBox="0 0 78 78" style="transform:rotate(-90deg)">
+            <circle cx="39" cy="39" r="33" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="6"/>
+            <circle cx="39" cy="39" r="33" fill="none" stroke="var(--accent)" stroke-width="6" stroke-linecap="round" stroke-dasharray="207.3" stroke-dashoffset="${(207.3 * (1 - Math.max(0, Math.min(100, today.focusScore || 0)) / 100)).toFixed(1)}"/>
+          </svg>
+          <div class="hero-ring-txt">
+            <div class="tnum" style="font-size:20px;font-weight:700;line-height:1">${today.focusScore}</div>
+            <div style="font-size:9px;color:var(--muted);text-transform:uppercase;margin-top:2px">Score</div>
+          </div>
+        </div>
       </div>
-      <div class="progress"><div class="progress-fill ${goalPct >= 100 ? 'danger' : goalPct >= 80 ? 'warn' : ''}" style="width:${goalPct}%"></div></div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:6px">
-        <span>Tagesziel</span><span class="tnum">${goalPct}% von ${fmt(goal)}</span>
-      </div>
+      ${(() => {
+        const tot = Math.max(1, today.totalSec);
+        const comm = today.categoryTotals?.communication || 0;
+        const pP = Math.round((today.productiveSec / tot) * 100);
+        const cP = Math.round((comm / tot) * 100);
+        const dP = Math.round((today.distractionSec / tot) * 100);
+        return `
+          <div class="split-bar">
+            <div class="split-seg" style="width:${Math.max(today.productiveSec ? 2 : 0, pP)}%;background:linear-gradient(90deg,#38bdf8,#8b5cf6)"></div>
+            <div class="split-seg" style="width:${Math.max(comm ? 2 : 0, cP)}%;background:#34d399"></div>
+            <div class="split-seg" style="width:${Math.max(today.distractionSec ? 2 : 0, dP)}%;background:#fb7185"></div>
+          </div>
+          <div class="split-legend">
+            <span><span class="split-dot" style="background:#8b5cf6"></span>Produktiv ${pP}%</span>
+            <span><span class="split-dot" style="background:#34d399"></span>Chat ${cP}%</span>
+            <span><span class="split-dot" style="background:#fb7185"></span>Ablenkung ${dP}%</span>
+          </div>
+        `;
+      })()}
     </div>
 
     <div class="kpi-row">

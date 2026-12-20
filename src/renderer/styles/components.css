@@ -41,17 +41,23 @@
   gap: 8px;
 }
 
-/* Liquid Glass Cards */
+/* Liquid Glass Cards with Cursor-Lit Spotlight Sheen */
 .glass-card {
   position: relative;
   background: var(--glass-bg);
   backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
   border: 1px solid var(--glass-border);
   border-radius: var(--r-lg);
-  padding: 20px;
+  padding: 22px;
   box-shadow: var(--shadow-card);
   transition: border-color var(--dur-fast) var(--ease-fluid), transform var(--dur-fast) var(--ease-spring), background var(--dur-fast);
   overflow: hidden;
+  animation: cardRise 0.42s var(--ease-spring) both;
+}
+
+@keyframes cardRise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .glass-card::before {
@@ -59,10 +65,22 @@
   position: absolute;
   inset: 0 0 auto 0;
   height: 1px;
-  background: linear-gradient(90deg, transparent, var(--glass-specular), transparent);
+  background: linear-gradient(90deg, transparent 5%, var(--glass-specular) 50%, transparent 95%);
   pointer-events: none;
-  opacity: 0.7;
+  opacity: 0.78;
 }
+
+.glass-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(360px circle at var(--mx, 50%) var(--my, -40%), rgba(255, 255, 255, 0.055), transparent 60%);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.glass-card:hover::after { opacity: 1; }
 
 .glass-card--interactive:hover {
   border-color: var(--glass-border-strong);
@@ -71,8 +89,214 @@
 }
 
 .glass-card--hero {
-  background: linear-gradient(145deg, rgba(139, 92, 246, 0.14) 0%, rgba(16, 16, 26, 0.65) 55%, rgba(56, 189, 248, 0.08) 100%);
-  border-color: rgba(255, 255, 255, 0.13);
+  background:
+    radial-gradient(520px circle at 12% 0%, rgba(139, 92, 246, 0.22), transparent 58%),
+    radial-gradient(460px circle at 92% 100%, rgba(56, 189, 248, 0.14), transparent 58%),
+    rgba(14, 14, 24, 0.72);
+  border-color: rgba(255, 255, 255, 0.125);
+}
+
+/* Opal Signature Bento Hero Grid */
+.bento-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 1020px) {
+  .bento-hero { grid-template-columns: 1fr; }
+}
+
+.hero-main {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  min-height: 176px;
+}
+
+.hero-left {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+  margin-bottom: 8px;
+}
+
+.hero-eyebrow-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok);
+  box-shadow: 0 0 10px var(--ok);
+}
+
+.hero-big-time {
+  font-size: clamp(38px, 4.2vw, 50px);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+  line-height: 1.02;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(180deg, #ffffff 15%, #c7c7dc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.hero-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  flex-wrap: wrap;
+}
+
+.hero-ring-box {
+  position: relative;
+  width: 132px;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  filter: drop-shadow(0 0 28px var(--accent-glow));
+}
+
+.hero-ring-inner {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.hero-ring-num {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-ring-lbl {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+/* Opal / Rize Segmented Focus vs. Distraction Bar */
+.split-bar-wrap { margin-top: 18px; }
+
+.split-bar {
+  display: flex;
+  height: 9px;
+  border-radius: var(--r-pill);
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  gap: 3px;
+}
+
+.split-seg {
+  height: 100%;
+  border-radius: var(--r-pill);
+  transition: width 0.6s var(--ease-spring);
+}
+
+.split-seg--prod { background: linear-gradient(90deg, #38bdf8, #8b5cf6); box-shadow: 0 0 12px rgba(139, 92, 246, 0.45); }
+.split-seg--comm { background: linear-gradient(90deg, #10b981, #34d399); }
+.split-seg--dist { background: linear-gradient(90deg, #f472b6, #fb7185); }
+
+.split-legend {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-secondary);
+}
+
+.split-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.split-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+/* Side mini stats bento stack */
+.hero-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.hero-stat-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 16px 18px;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.028);
+  border: 1px solid rgba(255, 255, 255, 0.065);
+  transition: all var(--dur-fast) var(--ease-spring);
+}
+
+.hero-stat-tile:hover {
+  background: rgba(255, 255, 255, 0.055);
+  border-color: rgba(255, 255, 255, 0.12);
+  transform: translateY(-1px);
+}
+
+.hero-stat-val {
+  font-size: 23px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 8px;
+}
+
+.hero-stat-sub {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 3px;
+}
+
+.peak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--r-pill);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent-2);
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.24);
+  font-variant-numeric: tabular-nums;
 }
 
 .card-head {
@@ -86,7 +310,7 @@
 .card-title {
   font-size: 14.5px;
   font-weight: 600;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
 }
 

@@ -136,7 +136,18 @@ html, body {
 .pulse-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 10px var(--ok); flex-shrink: 0; }
 
 /* KPIs */
-.hero-time { font-size: 38px; font-weight: 700; letter-spacing: -0.04em; line-height: 1.05; margin: 6px 0; }
+.hero-flex { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.hero-time {
+  font-size: 38px; font-weight: 700; letter-spacing: -0.045em; line-height: 1.04; margin: 4px 0 6px;
+  background: linear-gradient(180deg, #ffffff 15%, #c7c7dc 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-ring-wrap { position: relative; width: 78px; height: 78px; flex-shrink: 0; filter: drop-shadow(0 0 18px var(--accent-glow)); }
+.hero-ring-txt { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.split-bar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; background: rgba(255,255,255,0.07); gap: 2px; margin-top: 12px; }
+.split-seg { height: 100%; border-radius: 99px; }
+.split-legend { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 7px; font-size: 11px; color: var(--muted); }
+.split-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
 .kpi-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
 .kpi-mini {
   background: var(--glass);
