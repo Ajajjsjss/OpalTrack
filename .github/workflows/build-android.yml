@@ -28,10 +28,10 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk OpalTrack-Android-v1.5.0.apk
+        run: cp android/app/build/outputs/apk/release/app-release.apk OpalTrack-Android-v1.6.0.apk
 
       - name: Upload Android APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: OpalTrack-Android-APK
-          path: OpalTrack-Android-v1.5.0.apk
+          path: OpalTrack-Android-v1.6.0.apk

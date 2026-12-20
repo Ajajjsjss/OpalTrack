@@ -97,7 +97,7 @@ export function createDemoDashboard() {
     extensionConnected: true,
     extensionPath: 'C:\\Program Files\\OpalTrack\\resources\\browser-extension',
     platform: 'win32',
-    version: '1.5.0',
+    version: '1.6.0',
     dataFilePath: '%APPDATA%\\OpalTrack\\opaltrack-data.json',
     categories: CATEGORIES,
     categoryOverrides: { apps: {}, domains: {} },

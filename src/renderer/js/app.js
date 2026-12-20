@@ -73,6 +73,14 @@ function applyTheme(settings) {
   if (!settings) return;
   document.documentElement.setAttribute('data-accent', settings.accent || 'opal');
   document.documentElement.setAttribute('data-glass', settings.glassIntensity || 'high');
+  const mode = settings.mode || 'dark';
+  document.documentElement.setAttribute('data-mode', mode);
+  const ico = document.getElementById('modeToggleIcon');
+  const lbl = document.getElementById('modeToggleLabel');
+  if (ico && lbl) {
+    ico.textContent = mode === 'light' ? '🌙' : '☀️';
+    lbl.textContent = mode === 'light' ? 'Dunkles Design' : 'Helles Design';
+  }
 }
 
 function updateChrome() {
@@ -264,15 +272,23 @@ async function runInstallUpdate() {
    ========================================================================= */
 function updateFocusDigitsLive() {
   const digits = document.getElementById('focusTimerDigits');
+  const dashDigits = document.getElementById('dashFocusDigits');
   const circle = document.getElementById('focusRingCircle');
+  const gauge = document.getElementById('equaGaugeArc');
   const m = Math.floor(state.focus.remainingSec / 60);
   const s = state.focus.remainingSec % 60;
-  if (digits) digits.textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const formatted = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+  const ratio = state.focus.totalSec > 0 ? (state.focus.totalSec - state.focus.remainingSec) / state.focus.totalSec : 0;
+  if (digits) digits.textContent = formatted;
+  if (dashDigits) dashDigits.textContent = formatted;
   if (circle) {
     const r = (248 - 11) / 2;
     const circ = 2 * Math.PI * r;
-    const ratio = state.focus.totalSec > 0 ? (state.focus.totalSec - state.focus.remainingSec) / state.focus.totalSec : 0;
     circle.setAttribute('stroke-dashoffset', (circ * (1 - ratio)).toFixed(2));
+  }
+  if (gauge) {
+    const halfCirc = Math.PI * 74;
+    gauge.setAttribute('stroke-dashoffset', (halfCirc * (1 - Math.max(0.02, ratio))).toFixed(1));
   }
 }
 
@@ -424,6 +440,11 @@ function bindGlobalEvents() {
 
   document.getElementById('miniScoreCard')?.addEventListener('click', () => navigate('focus'));
   document.getElementById('openCmdkBtn')?.addEventListener('click', openCmdk);
+  document.getElementById('modeToggleBtn')?.addEventListener('click', async () => {
+    const nextMode = state.dashboard?.settings?.mode === 'light' ? 'dark' : 'light';
+    await API.updateSettings({ mode: nextMode });
+    await refreshDashboard(true);
+  });
   document.getElementById('titlebarUpdateBtn')?.addEventListener('click', async () => {
     if (state.update.downloadedPath) {
       await runInstallUpdate();
@@ -663,8 +684,8 @@ function bindGlobalEvents() {
       return;
     }
 
-    if (e.target.closest('#focusToggleBtn')) { toggleFocusTimer(); return; }
-    if (e.target.closest('#focusResetBtn')) { resetFocusTimer(); return; }
+    if (e.target.closest('#focusToggleBtn') || e.target.closest('#dashFocusToggleBtn')) { toggleFocusTimer(); return; }
+    if (e.target.closest('#focusResetBtn') || e.target.closest('#dashFocusResetBtn')) { resetFocusTimer(); return; }
 
     const settingToggle = e.target.closest('[data-setting-toggle]');
     if (settingToggle) {

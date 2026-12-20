@@ -12,7 +12,10 @@ import {
   renderTrendBarChart,
   renderCategoryDonut,
   renderFocusTimerRing,
-  renderHeatmap
+  renderHeatmap,
+  renderEquaPillChart,
+  renderSemicircleGauge,
+  renderBalanceDonut
 } from './charts.js';
 
 export function escapeHtml(str) {
@@ -97,56 +100,82 @@ function renderUsageRow(item, type, totalSec, categories, showControls = false) 
    1. ÜBERSICHT (DASHBOARD)
    ========================================================================= */
 export function renderDashboardView(state) {
-  const { dashboard, selectedDate, selectedDateDay } = state;
-  const { yesterday, settings, categories, limits } = dashboard;
+  const { dashboard, selectedDate, selectedDateDay, focus } = state;
+  const { yesterday, week, settings, categories, limits } = dashboard;
   const isToday = !selectedDate || selectedDate === dashboard.today.dateKey;
   const today = isToday ? dashboard.today : (selectedDateDay || dashboard.today);
   const activeKey = today.dateKey || dashboard.today.dateKey;
-  const goalSec = settings.dailyGoalSec || 6 * 3600;
-  const goalPct = Math.min(100, Math.round((today.totalSec / goalSec) * 100));
 
   const ySec = yesterday?.totalSec || 0;
   let deltaHtml = `<span class="delta-pill delta-pill--neutral">${isToday ? 'Neu' : 'Archiv'}</span>`;
   if (isToday && ySec > 0) {
     const diffPct = Math.round(((today.totalSec - ySec) / ySec) * 100);
     const cls = diffPct <= 0 ? 'delta-pill--good' : 'delta-pill--bad';
-    deltaHtml = `<span class="delta-pill ${cls}">${diffPct > 0 ? '+' : ''}${diffPct}%</span>`;
+    deltaHtml = `<span class="delta-pill ${cls}">${diffPct > 0 ? '+' : ''}${diffPct}% vs gestern</span>`;
   }
 
-  const prodPct = today.totalSec > 0 ? Math.round((today.productiveSec / today.totalSec) * 100) : 0;
-  const dateObj = new Date(activeKey + 'T12:00:00');
-  const dateLabel = dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const weekTotalH = ((week?.totalSec || today.totalSec) / 3600).toFixed(1).replace('.0', '');
+  const focusHrs = (today.productiveSec / 3600).toFixed(1).replace('.0', '');
+  const totalSafe = Math.max(1, today.totalSec);
+  const prodPct = Math.round((today.productiveSec / totalSafe) * 100);
+  const lifePct = Math.max(0, 100 - prodPct);
 
-  const limitPreviewHtml = limits.filter(l => l.enabled).slice(0, 3).map(lim => {
-    const used = getLimitUsageSec(lim, today);
-    const pct = Math.min(100, Math.round((used / lim.dailyLimitSec) * 100));
-    const fillCls = pct >= 100 ? 'progress__fill--danger' : pct >= 80 ? 'progress__fill--warn' : 'progress__fill--ok';
+  const activeDaysCount = (dashboard.availableDates || []).length || 1;
+  const filledDots = Math.min(20, Math.max(1, Math.round((prodPct / 100) * 20)));
+  const dotMatrix = Array.from({ length: 20 }, (_, i) => `<span class="dot-cell ${i < filledDots ? 'is-on' : ''}"></span>`).join('');
+
+  const focusRatio = focus.totalSec > 0 ? (focus.totalSec - focus.remainingSec) / focus.totalSec : 0.65;
+  const gaugeProgress = focus.running || focus.remainingSec < focus.totalSec ? focusRatio : 0.68;
+
+  // Dynamic smart insight text
+  const topApp = today.apps?.[0];
+  const topDom = today.domains?.[0];
+  let insightText = `Heute bist du zu ${prodPct}% produktiv. Starke Balance!`;
+  const hitLimit = (limits || []).find(l => l.enabled && getLimitUsageSec(l, today) >= l.dailyLimitSec * 0.8);
+  if (hitLimit) {
+    insightText = `${hitLimit.label} nähert sich dem Tageslimit. Willst du eine Fokus-Runde starten?`;
+  } else if (today.distractionSec > today.productiveSec && today.totalSec > 0) {
+    insightText = `Heute viel Unterhaltung (${formatDuration(today.distractionSec, true)}). Zeit für einen kurzen Sprint?`;
+  } else if (topApp && topDom) {
+    insightText = `Top heute: ${topApp.name} (${formatDuration(topApp.seconds, true)}) & ${topDom.domain}.`;
+  }
+
+  const reminderItems = (today.apps || []).slice(0, 3).map((app, i) => {
+    const cat = categories[app.category] || { label: 'App', color: '#7c6cf6', bg: 'rgba(124,108,246,0.16)' };
     return `
-      <div class="limit-card-item">
-        <div class="limit-item-top">
-          <span class="limit-item-name">${escapeHtml(lim.label)}</span>
-          <span class="limit-item-time">${formatDuration(used, true)} / ${formatDuration(lim.dailyLimitSec, true)}</span>
+      <div class="reminder-row">
+        <div style="display:flex;align-items:center;gap:12px;min-width:0;">
+          <div style="width:36px;height:36px;border-radius:10px;background:${cat.bg};color:${cat.color};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;flex-shrink:0;">
+            ${escapeHtml(getInitials(app.name))}
+          </div>
+          <div style="min-width:0;">
+            <div style="font-size:13.5px;font-weight:600;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(app.name)}</div>
+            <div style="display:flex;align-items:center;gap:6px;margin-top:3px;">
+              <span class="${i === 0 ? 'tag-orange' : 'tag-neutral'}">${escapeHtml(cat.label)}</span>
+              <span class="tag-neutral">${formatDuration(app.seconds, true)}</span>
+            </div>
+          </div>
         </div>
-        <div class="progress progress--thin">
-          <div class="progress__fill ${fillCls}" style="width: ${pct}%;"></div>
-        </div>
+        <span style="font-size:12px;color:var(--text-muted);font-variant-numeric:tabular-nums;">${app.sessions}×</span>
       </div>
     `;
-  }).join('') || `<div class="empty-state">Noch keine Tageslimits aktiv.</div>`;
+  }).join('') || `<div class="empty-state" style="padding:18px;">Noch keine Aktivitäten erfasst.</div>`;
+
+  const dateObj = new Date(activeKey + 'T12:00:00');
+  const dateLabel = dateObj.toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' });
 
   return `
     ${dashboard.isDemo ? `
-      <div class="status-banner">
-        ${icon('sparkle', 16)}
-        <div><strong>Browser-Vorschau aktiv:</strong> Du siehst Beispiel-Nutzungsdaten im echten OpalTrack-Design. Auf Windows misst die Desktop-App automatisch alle deine Apps &amp; Webseiten live.</div>
+      <div class="status-banner" style="margin-bottom:14px;">
+        ${icon('sparkle', 15)}
+        <div><strong>Vorschau-Modus:</strong> Beispiel-Daten im neuen Equa-Design. Auf Windows misst OpalTrack automatisch live.</div>
       </div>
     ` : ''}
 
-    <div class="page-header">
+    <div class="page-header" style="margin-bottom:18px;">
       <div>
-        <div class="page-header__eyebrow">${escapeHtml(dateLabel)}</div>
-        <h1 class="page-header__title">${isToday ? 'Deine Bildschirmzeit' : 'Bildschirmzeit (Verlauf)'}</h1>
-        <p class="page-header__subtitle">Klarer Überblick über Apps, Webseiten und deinen Fokus ${isToday ? 'heute' : 'an diesem Tag'}.</p>
+        <h1 class="page-header__title" style="font-size:29px;letter-spacing:-0.035em;">${isToday ? 'Hallo! Deine Übersicht' : escapeHtml(dateLabel)}</h1>
+        <p class="page-header__subtitle">${isToday ? `Stand: ${escapeHtml(dateLabel)} • Gesamt heute: ${formatDuration(today.totalSec, true)}` : `Archivierte PC-Nutzung für ${escapeHtml(activeKey)}`}</p>
       </div>
       <div class="page-header__actions" style="flex-wrap:wrap;">
         <div class="date-bar">
@@ -155,160 +184,125 @@ export function renderDashboardView(state) {
           <button class="btn btn--sm btn--ghost" data-date-step="1" title="Nächster Tag" type="button" ${isToday ? 'disabled style="opacity:0.35;cursor:default;"' : ''}>▶</button>
           ${!isToday ? `<button class="btn btn--sm btn--ghost" data-date-today="true" type="button">Heute</button>` : ''}
         </div>
-        <button class="btn" data-action="export-csv">${icon('download', 15)} CSV-Export</button>
-        <button class="btn btn--primary" data-nav="focus">${icon('flame', 15)} Fokus starten</button>
+        <button class="pill-cta-btn" data-nav="focus" type="button">+ Fokus starten</button>
       </div>
     </div>
 
-    <div class="bento-hero">
-      <div class="glass-card glass-card--hero hero-main">
-        <div class="hero-left">
-          <div class="hero-eyebrow">
-            <span class="hero-eyebrow-dot" style="${isToday && !settings.trackingPaused ? '' : 'background:var(--text-muted);box-shadow:none;'}"></span>
-            <span>${isToday ? (settings.trackingPaused ? 'Tracking pausiert' : 'Bildschirmzeit heute') : `Verlauf · ${escapeHtml(activeKey)}`}</span>
-          </div>
-          <div class="hero-big-time">${formatDuration(today.totalSec, true)}</div>
-          <div class="hero-sub-row">
-            ${deltaHtml}
-            <span>${isToday ? 'vs. gestern' : 'Archivierter Tag'}</span>
-            <span>•</span>
-            <span>Ziel: ${formatDuration(goalSec, true)} (${goalPct}%)</span>
+    <div class="equa-grid">
+      <div class="equa-left">
+        <!-- Row 1: 4 Equa Mini Square KPI Cards -->
+        <div class="equa-mini-row">
+          <div class="equa-kpi" data-nav="apps" style="cursor:pointer;">
+            <span class="equa-kpi-icon" style="background:var(--inv-bg);color:var(--inv-text);">${icon('grid', 16)}</span>
+            <div>
+              <div class="equa-kpi-num">${today.apps?.length || 0}<span class="equa-kpi-unit">Apps</span></div>
+              <div class="equa-kpi-label">Heute genutzt</div>
+            </div>
           </div>
 
-          <div class="split-bar-wrap">
-            ${(() => {
-              const commSec = today.categoryTotals?.communication || 0;
-              const sum = Math.max(1, (today.productiveSec || 0) + commSec + (today.distractionSec || 0));
-              const pPct = Math.round(((today.productiveSec || 0) / sum) * 100);
-              const cPct = Math.round((commSec / sum) * 100);
-              const dPct = Math.max(0, 100 - pPct - cPct);
-              return `
-                <div class="split-bar" title="Produktiv ${pPct}% • Chat ${cPct}% • Ablenkung ${dPct}%">
-                  <div class="split-seg split-seg--prod" style="width:${Math.max(today.productiveSec ? 2 : 0, pPct)}%"></div>
-                  <div class="split-seg split-seg--comm" style="width:${Math.max(commSec ? 2 : 0, cPct)}%"></div>
-                  <div class="split-seg split-seg--dist" style="width:${Math.max(today.distractionSec ? 2 : 0, dPct)}%"></div>
-                </div>
-                <div class="split-legend">
-                  <span class="split-legend-item"><span class="split-dot" style="background:#8b5cf6"></span>Produktiv ${pPct}%</span>
-                  <span class="split-legend-item"><span class="split-dot" style="background:#34d399"></span>Chat ${cPct}%</span>
-                  <span class="split-legend-item"><span class="split-dot" style="background:#fb7185"></span>Ablenkung ${dPct}%</span>
-                </div>
-              `;
-            })()}
+          <div class="equa-kpi" data-nav="websites" style="cursor:pointer;">
+            <span class="equa-kpi-icon" style="background:var(--accent);color:#ffffff;">${icon('globe', 16)}</span>
+            <div>
+              <div class="equa-kpi-num">${today.domains?.length || 0}<span class="equa-kpi-unit">Sites</span></div>
+              <div class="equa-kpi-label">Webseiten</div>
+            </div>
+          </div>
+
+          <div class="equa-kpi">
+            <span class="equa-kpi-icon" style="background:var(--glass-bg-subtle);color:var(--text-primary);border:1px solid var(--glass-border);">${icon('clock', 16)}</span>
+            <div>
+              <div class="equa-kpi-num">${focusHrs}<span class="equa-kpi-unit">h</span></div>
+              <div class="equa-kpi-label">Fokus-Stunden</div>
+            </div>
+          </div>
+
+          <div class="equa-kpi">
+            <div>
+              <div class="equa-kpi-num" style="margin-top:0;">${activeDaysCount}<span class="equa-kpi-unit">Tage</span></div>
+              <div class="equa-kpi-label">Aktivität • ${prodPct}% Fokus</div>
+            </div>
+            <div class="dot-matrix">${dotMatrix}</div>
           </div>
         </div>
 
-        <div class="hero-ring-box">
-          ${renderScoreRing(today.focusScore, 132, 10)}
-          <div class="hero-ring-inner">
-            <div class="hero-ring-num">${today.focusScore}</div>
-            <div class="hero-ring-lbl">Score</div>
+        <!-- Row 2: Equa Productivity Trends Card (Inset Stat + Full-Pill Bars) -->
+        <div class="glass-card" style="padding:20px 22px;">
+          <div class="card-head" style="margin-bottom:10px;">
+            <div>
+              <h2 class="card-title" style="font-size:16px;">Produktivitätstrends</h2>
+              <p class="card-sub">Tägliche Bildschirmzeit der letzten 7 Tage</p>
+            </div>
+            <button class="btn btn--sm btn--ghost" data-action="export-csv">${icon('download', 14)} CSV</button>
+          </div>
+          <div class="trends-body">
+            <div class="trends-inset">
+              <div class="trends-inset-val">${weekTotalH}<span class="trends-inset-unit">h</span></div>
+              <div class="trends-inset-sub">diese Woche erfasst</div>
+              <div style="margin-top:6px;">${deltaHtml}</div>
+            </div>
+            ${renderEquaPillChart(week?.days || [])}
+          </div>
+        </div>
+
+        <!-- Row 3: Inverted White Time Tracker Card + Top Apps (Reminders Style) -->
+        <div class="equa-bottom-row">
+          <div class="tracker-inverted">
+            <div class="tracker-inv-head">
+              <span class="tracker-inv-title">Fokus-Timer</span>
+              <div class="tracker-inv-actions">
+                <button class="circle-btn circle-btn--dark" id="dashFocusToggleBtn" type="button" title="${focus.running ? 'Pausieren' : 'Starten'}">
+                  ${focus.running ? icon('pause', 13) : icon('play', 13)}
+                </button>
+                <button class="circle-btn circle-btn--orange" id="dashFocusResetBtn" type="button" title="Zurücksetzen">
+                  ${icon('reset', 13)}
+                </button>
+              </div>
+            </div>
+            <div class="tracker-gauge-wrap">
+              ${renderSemicircleGauge(gaugeProgress)}
+              <div class="tracker-digits" id="dashFocusDigits">${formatMMSS(focus.remainingSec)}</div>
+            </div>
+          </div>
+
+          <div class="glass-card" style="padding:18px 20px;">
+            <div class="card-head" style="margin-bottom:12px;">
+              <div>
+                <h2 class="card-title" style="font-size:15.5px;">Top Apps</h2>
+                <p class="card-sub">Meistgenutzte Programme ${isToday ? 'heute' : 'an diesem Tag'}</p>
+              </div>
+              <button class="btn btn--sm btn--ghost" data-nav="apps">Alle →</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:9px;">
+              ${reminderItems}
+            </div>
           </div>
         </div>
       </div>
 
-      <div class="hero-stats-grid">
-        <div class="hero-stat-tile">
-          <div class="kpi-top" style="margin-bottom:0">
-            <span class="kpi-label">Produktive Zeit</span>
-            <span class="kpi-icon" style="color:#38bdf8">${icon('zap', 14)}</span>
+      <!-- Right Column: Balance Donut + Purple Insights Card -->
+      <div class="equa-right">
+        <div class="glass-card balance-card">
+          ${renderBalanceDonut(prodPct)}
+          <h3 style="font-size:16px;font-weight:700;margin-top:14px;color:var(--text-primary);">Fokus-Balance</h3>
+          <div class="balance-legend">
+            <div class="balance-row">
+              <span class="balance-left"><span class="balance-square" style="background:#7c6cf6;"></span>Produktiv</span>
+              <strong class="tnum">${prodPct}%</strong>
+            </div>
+            <div class="balance-row">
+              <span class="balance-left"><span class="balance-square" style="background:#c7c0ff;"></span>Freizeit &amp; Sonst.</span>
+              <strong class="tnum">${lifePct}%</strong>
+            </div>
           </div>
-          <div class="hero-stat-val">${formatDuration(today.productiveSec, true)}</div>
-          <div class="hero-stat-sub">${prodPct}% der Gesamtzeit</div>
         </div>
 
-        <div class="hero-stat-tile">
-          <div class="kpi-top" style="margin-bottom:0">
-            <span class="kpi-label">Ablenkung</span>
-            <span class="kpi-icon" style="color:#fb7185">${icon('flame', 14)}</span>
+        <div class="insights-card">
+          <div class="insights-badge">${icon('sparkle', 12)} Insights</div>
+          <div class="insights-bubble">${escapeHtml(insightText)}</div>
+          <div class="insights-actions">
+            <button class="insights-btn-dark" data-nav="reports" type="button">Berichte ansehen</button>
+            <button class="insights-btn-white" data-nav="focus" type="button">Fokus starten</button>
           </div>
-          <div class="hero-stat-val">${formatDuration(today.distractionSec, true)}</div>
-          <div class="hero-stat-sub">${today.totalSec > 0 ? Math.round((today.distractionSec / today.totalSec) * 100) : 0}% Social &amp; Medien</div>
-        </div>
-
-        <div class="hero-stat-tile">
-          <div class="kpi-top" style="margin-bottom:0">
-            <span class="kpi-label">App-Wechsel</span>
-            <span class="kpi-icon" style="color:#fbbf24">${icon('repeat', 14)}</span>
-          </div>
-          <div class="hero-stat-val">${today.switches}</div>
-          <div class="hero-stat-sub">Ø ${Math.max(1, Math.round(today.totalSec / Math.max(1, today.switches) / 60))} Min. / Wechsel</div>
-        </div>
-
-        <div class="hero-stat-tile">
-          <div class="kpi-top" style="margin-bottom:0">
-            <span class="kpi-label">Tagesziel</span>
-            <span class="kpi-icon" style="color:${goalPct >= 100 ? '#fb7185' : '#34d399'}">${icon('target', 14)}</span>
-          </div>
-          <div class="hero-stat-val">${goalPct}%</div>
-          <div class="progress progress--thin" style="margin-top:6px;">
-            <div class="progress__fill ${goalPct >= 100 ? 'progress__fill--danger' : goalPct >= 80 ? 'progress__fill--warn' : ''}" style="width: ${goalPct}%;"></div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-main-side">
-      <div class="glass-card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Aktivität nach Uhrzeit</h2>
-            <p class="card-sub">Nutzung ${isToday ? 'heute' : 'an diesem Tag'} pro Stunde (Hover für Details)</p>
-          </div>
-          ${(() => {
-            const hArr = today.hourly || [];
-            let peakH = -1, peakV = 0;
-            for (let i = 0; i < hArr.length; i++) {
-              if ((hArr[i] || 0) > peakV) { peakV = hArr[i]; peakH = i; }
-            }
-            return peakV > 0 ? `<span class="peak-badge">Peak: ${String(peakH).padStart(2, '0')}:00 (${formatDuration(peakV, true)})</span>` : '';
-          })()}
-        </div>
-        ${renderHourlyBarChart(today.hourly)}
-      </div>
-
-      <div class="glass-card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Tageslimits</h2>
-            <p class="card-sub">Aktueller Verbrauch heute</p>
-          </div>
-          <button class="btn btn--sm btn--ghost" data-nav="focus">Verwalten</button>
-        </div>
-        <div style="display:flex; flex-direction:column; gap:10px;">
-          ${limitPreviewHtml}
-        </div>
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="glass-card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Top Apps heute</h2>
-            <p class="card-sub">Meistgenutzte Programme</p>
-          </div>
-          <button class="btn btn--sm btn--ghost" data-nav="apps">Alle anzeigen</button>
-        </div>
-        <div class="usage-list">
-          ${today.apps.length
-            ? today.apps.slice(0, 5).map(a => renderUsageRow(a, 'app', today.totalSec, categories, false)).join('')
-            : `<div class="empty-state">Noch keine Apps erfasst.</div>`}
-        </div>
-      </div>
-
-      <div class="glass-card">
-        <div class="card-head">
-          <div>
-            <h2 class="card-title">Top Webseiten heute</h2>
-            <p class="card-sub">${dashboard.extensionConnected ? 'Exakte Domains via Browser-Bridge' : 'Erkannt aus Browser-Fenstertiteln'}</p>
-          </div>
-          <button class="btn btn--sm btn--ghost" data-nav="websites">Alle anzeigen</button>
-        </div>
-        <div class="usage-list">
-          ${today.domains.length
-            ? today.domains.slice(0, 5).map(d => renderUsageRow(d, 'domain', today.domains.reduce((s, x) => s + x.seconds, 0), categories, false)).join('')
-            : `<div class="empty-state">Noch keine Webseiten erfasst.</div>`}
         </div>
       </div>
     </div>

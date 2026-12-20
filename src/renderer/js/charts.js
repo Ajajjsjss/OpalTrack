@@ -280,3 +280,130 @@ export function renderHeatmap(hourly = []) {
     </div>
   `;
 }
+
+/**
+ * Equa Signature Full-Pill Vertical Bar Chart
+ * Matches the Dribbble reference: thick capsule bars in solid purple (#7c6cf6),
+ * soft lavender (#c7c0ff), diagonal hatched stripes (for today / focus bar),
+ * crisp white capsule for low/rest days, and a floating pill tooltip above peak bar.
+ */
+export function renderEquaPillChart(days = []) {
+  const list = days.length ? days.slice(-7) : [];
+  const maxVal = Math.max(1800, ...list.map(d => d.totalSec || 0));
+  let peakIdx = 0;
+  list.forEach((d, i) => { if ((d.totalSec || 0) > (list[peakIdx]?.totalSec || 0)) peakIdx = i; });
+
+  const w = 440;
+  const h = 166;
+  const padX = 14;
+  const padTop = 30;
+  const padBot = 24;
+  const plotW = w - padX * 2;
+  const plotH = h - padTop - padBot;
+  const step = plotW / Math.max(1, list.length);
+  const bw = Math.min(46, Math.max(28, step - 12));
+  const rx = bw / 2;
+  const dayNames = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+  const patId = `hatch-${Math.random().toString(36).slice(2, 6)}`;
+
+  const bars = list.map((d, i) => {
+    const sec = d.totalSec || 0;
+    const ratio = sec / maxVal;
+    const bh = sec > 0 ? Math.max(bw, ratio * plotH) : Math.max(bw, 36);
+    const x = padX + i * step + (step - bw) / 2;
+    const y = padTop + plotH - bh;
+    const dt = new Date(d.dateKey + 'T12:00:00');
+    const lbl = dayNames[dt.getDay()];
+    const isLast = i === list.length - 1;
+    const isPeak = i === peakIdx && sec > 0;
+
+    let fill = '#7c6cf6';
+    if (isLast) fill = `url(#${patId})`;
+    else if (sec === 0 || ratio < 0.35) fill = 'var(--inv-bg)';
+    else if (i % 2 === 1 && !isPeak) fill = '#9f93ff';
+    else if (!isPeak && ratio < 0.72) fill = 'rgba(124, 108, 246, 0.58)';
+
+    const tip = `${dt.toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' })} • ${formatDuration(sec, true)}`;
+
+    let peakPill = '';
+    if (isPeak) {
+      const pw = 58;
+      const px = x + bw / 2 - pw / 2;
+      const py = Math.max(2, y - 26);
+      peakPill = `
+        <g>
+          <rect x="${px.toFixed(1)}" y="${py.toFixed(1)}" width="${pw}" height="20" rx="10" fill="var(--inv-bg)" />
+          <text x="${(x + bw / 2).toFixed(1)}" y="${(py + 13.5).toFixed(1)}" text-anchor="middle" fill="var(--inv-text)" font-size="10" font-weight="700">${formatDuration(sec, true)}</text>
+          <circle cx="${(x + bw / 2).toFixed(1)}" cy="${(y + 1).toFixed(1)}" r="3.5" fill="var(--inv-bg)" stroke="#7c6cf6" stroke-width="2" />
+        </g>
+      `;
+    }
+
+    return `
+      <g class="chart-bar-g" data-tip="${tip}">
+        <rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="${rx.toFixed(1)}"
+          fill="${fill}" stroke="${isLast ? 'rgba(199,192,255,0.4)' : 'none'}" stroke-width="${isLast ? 1 : 0}" />
+        <text x="${(x + bw / 2).toFixed(1)}" y="${h - 6}" text-anchor="middle" fill="${isLast ? 'var(--text-primary)' : '#7a7a88'}" font-size="11" font-weight="${isLast ? '700' : '500'}">${lbl}</text>
+        ${peakPill}
+      </g>
+    `;
+  }).join('');
+
+  return `
+    <div class="chart-wrap">
+      <svg viewBox="0 0 ${w} ${h}" style="display: block; width: 100%; height: auto; overflow: visible;">
+        <defs>
+          <pattern id="${patId}" width="8" height="8" patternTransform="rotate(42 0 0)" patternUnits="userSpaceOnUse">
+            <rect width="8" height="8" fill="rgba(124,108,246,0.12)" />
+            <line x1="0" y1="0" x2="0" y2="8" stroke="rgba(225,220,255,0.72)" stroke-width="2.6" />
+          </pattern>
+        </defs>
+        ${bars}
+      </svg>
+    </div>
+  `;
+}
+
+/**
+ * Equa Signature Orange Semicircular Time Tracker Gauge
+ */
+export function renderSemicircleGauge(progressRatio = 0.65) {
+  const clamped = Math.max(0.02, Math.min(1, progressRatio));
+  const r = 74;
+  const cx = 92;
+  const cy = 88;
+  const halfCirc = Math.PI * r;
+  const dashOff = halfCirc * (1 - clamped);
+  return `
+    <svg viewBox="0 0 184 98" width="184" height="98" style="display:block;overflow:visible;">
+      <path d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="var(--inv-track)" stroke-width="11" stroke-linecap="round" />
+      <path id="equaGaugeArc" d="M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}" fill="none" stroke="var(--accent-orange)" stroke-width="11" stroke-linecap="round"
+        stroke-dasharray="${halfCirc.toFixed(1)}" stroke-dashoffset="${dashOff.toFixed(1)}"
+        style="transition: stroke-dashoffset 0.8s cubic-bezier(0.22,1,0.36,1);" />
+    </svg>
+  `;
+}
+
+/**
+ * Equa Balance Thick Donut Ring (Productive vs Leisure)
+ */
+export function renderBalanceDonut(prodPct = 65) {
+  const p = Math.max(0, Math.min(100, Math.round(prodPct)));
+  const r = 56;
+  const size = 148;
+  const c = 2 * Math.PI * r;
+  const pLen = (p / 100) * c;
+  return `
+    <div style="position:relative;width:${size}px;height:${size}px;margin:0 auto;">
+      <svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg);">
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#c7c0ff" stroke-width="22" />
+        <circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#7c6cf6" stroke-width="22"
+          stroke-dasharray="${pLen.toFixed(1)} ${c.toFixed(1)}" style="transition:stroke-dasharray 0.7s ease;" />
+      </svg>
+      <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
+        <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Balance</div>
+        <div style="font-size:10.5px;color:var(--text-muted);">Diese Woche</div>
+      </div>
+    </div>
+  `;
+}

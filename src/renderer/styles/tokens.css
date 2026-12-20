@@ -1,125 +1,141 @@
 /* =========================================================================
-   OpalTrack — Opal × Rize Studio-Grade Dark Liquid Glass Tokens
-   Ultra-deep #040406 obsidian canvas, crystalline translucent bento cards,
-   cursor-lit specular edges, tabular numerals, and calm visual hierarchy.
+   OpalTrack — Equa Time-Tracking Analytics Design System (Dark & Light)
+   Inspired directly by the Equa Dribbble reference: matte charcoal surfaces,
+   crisp white/dark contrast cards, periwinkle purple (#7c6cf6) + electric
+   orange (#ff6a1a) accents, full-pill bars, and spacious rounded bento grid.
    ========================================================================= */
 
 :root {
-  /* Core Deep Obsidian Canvas */
-  --bg-obsidian: #040406;
-  --bg-elevated: #09090f;
+  /* Equa Matte Dark Palette (Default) */
+  --bg-obsidian: #121214;
+  --bg-elevated: #17171a;
+  --sidebar-bg: #17171a;
 
-  /* Crystalline Liquid Glass Surfaces */
-  --glass-bg: rgba(16, 16, 26, 0.58);
-  --glass-bg-hover: rgba(24, 24, 38, 0.72);
-  --glass-bg-strong: rgba(11, 11, 18, 0.86);
-  --glass-bg-subtle: rgba(255, 255, 255, 0.030);
-  --glass-border: rgba(255, 255, 255, 0.075);
-  --glass-border-strong: rgba(255, 255, 255, 0.14);
-  --glass-specular: rgba(255, 255, 255, 0.22);
-  --glass-blur: 28px;
-  --glass-saturate: 190%;
+  --glass-bg: #1a1a1e;
+  --glass-bg-hover: #212126;
+  --glass-bg-strong: #151518;
+  --glass-bg-subtle: #222227;
+  --glass-border: rgba(255, 255, 255, 0.065);
+  --glass-border-strong: rgba(255, 255, 255, 0.13);
+  --glass-specular: rgba(255, 255, 255, 0.06);
+  --glass-blur: 14px;
+  --glass-saturate: 120%;
+
+  /* Inverted High-Contrast Card (White card in Dark Mode, Black in Light) */
+  --inv-bg: #ffffff;
+  --inv-text: #111114;
+  --inv-muted: #6b6b7a;
+  --inv-track: #ececf0;
+  --inv-btn-bg: #111114;
+  --inv-btn-fg: #ffffff;
+
+  /* Active sidebar pill */
+  --nav-active-bg: #0c0c0e;
+  --nav-active-text: #ffffff;
 
   /* Typography */
   --font-sans: 'Inter', 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono', 'Cascadia Code', ui-monospace, SFMono-Regular, monospace;
 
-  --text-primary: #f6f6fb;
-  --text-secondary: #a4a4ba;
-  --text-muted: #6e6e84;
-  --text-faint: #4b4b5f;
+  --text-primary: #f4f4f7;
+  --text-secondary: #a1a1b0;
+  --text-muted: #6e6e7d;
+  --text-faint: #52525f;
 
-  /* Opal Iridescent Accent */
-  --accent: #8b5cf6;
-  --accent-2: #38bdf8;
-  --accent-3: #e879f9;
-  --accent-glow: rgba(139, 92, 246, 0.34);
-  --accent-soft: rgba(139, 92, 246, 0.14);
-  --accent-gradient: linear-gradient(135deg, #c4b5fd 0%, #8b5cf6 46%, #38bdf8 100%);
+  /* Equa Signature Colors */
+  --accent: #7c6cf6;
+  --accent-soft-bar: #c7c0ff;
+  --accent-2: #ff6a1a;
+  --accent-orange: #ff6a1a;
+  --accent-glow: rgba(124, 108, 246, 0.30);
+  --accent-soft: rgba(124, 108, 246, 0.15);
+  --accent-gradient: linear-gradient(135deg, #8b7cff 0%, #6d5ce7 100%);
 
-  /* Semantic Colors */
+  /* Semantic */
   --ok: #34d399;
   --ok-soft: rgba(52, 211, 153, 0.14);
-  --warn: #fbbf24;
-  --warn-soft: rgba(251, 191, 36, 0.14);
+  --warn: #f59e0b;
+  --warn-soft: rgba(245, 158, 11, 0.14);
   --danger: #fb7185;
   --danger-soft: rgba(251, 113, 133, 0.14);
 
-  /* Radii */
+  /* Radii (Generous Equa rounding) */
   --r-xs: 8px;
   --r-sm: 12px;
-  --r-md: 18px;
-  --r-lg: 24px;
+  --r-md: 16px;
+  --r-lg: 22px;
   --r-pill: 999px;
 
-  /* Layered Shadows */
-  --shadow-card:
-    0 18px 46px -22px rgba(0, 0, 0, 0.85),
-    0 2px 8px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.085);
-  --shadow-pop:
-    0 28px 72px -14px rgba(0, 0, 0, 0.90),
-    0 0 0 1px rgba(255, 255, 255, 0.11),
-    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  /* Calm Flat Shadows */
+  --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.24);
+  --shadow-pop: 0 22px 54px -10px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
 
   /* Motion */
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-fluid: cubic-bezier(0.4, 0, 0.2, 1);
-  --dur-fast: 150ms;
-  --dur-med: 280ms;
-  --dur-slow: 520ms;
+  --dur-fast: 140ms;
+  --dur-med: 240ms;
+  --dur-slow: 420ms;
 
   /* Layout */
   --titlebar-h: 44px;
-  --sidebar-w: 240px;
+  --sidebar-w: 228px;
+}
+
+/* Equa Light Mode */
+[data-mode="light"] {
+  --bg-obsidian: #f2f2f5;
+  --bg-elevated: #ffffff;
+  --sidebar-bg: #f7f7f9;
+  --glass-bg: #ffffff;
+  --glass-bg-hover: #fafafa;
+  --glass-bg-strong: #ffffff;
+  --glass-bg-subtle: #f3f3f6;
+  --glass-border: rgba(17, 17, 20, 0.06);
+  --glass-border-strong: rgba(17, 17, 20, 0.12);
+  --glass-specular: rgba(255, 255, 255, 0.9);
+  --inv-bg: #141417;
+  --inv-text: #ffffff;
+  --inv-muted: #9a9aa8;
+  --inv-track: rgba(255, 255, 255, 0.14);
+  --inv-btn-bg: #ffffff;
+  --inv-btn-fg: #111114;
+  --nav-active-bg: #ffffff;
+  --nav-active-text: #111114;
+  --text-primary: #141418;
+  --text-secondary: #5a5a68;
+  --text-muted: #828290;
+  --text-faint: #a1a1ad;
+  --shadow-card: 0 4px 20px rgba(0, 0, 0, 0.045);
+  --shadow-pop: 0 18px 44px -8px rgba(0, 0, 0, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.06);
 }
 
 /* Accent Theme Presets */
 [data-accent="cyan"] {
   --accent: #38bdf8;
-  --accent-2: #2dd4bf;
-  --accent-3: #818cf8;
-  --accent-glow: rgba(56, 189, 248, 0.32);
-  --accent-soft: rgba(56, 189, 248, 0.14);
-  --accent-gradient: linear-gradient(135deg, #bae6fd 0%, #38bdf8 50%, #2dd4bf 100%);
+  --accent-soft-bar: #bae6fd;
+  --accent-glow: rgba(56, 189, 248, 0.30);
+  --accent-soft: rgba(56, 189, 248, 0.15);
+  --accent-gradient: linear-gradient(135deg, #38bdf8 0%, #0ea5e9 100%);
 }
-
 [data-accent="emerald"] {
-  --accent: #34d399;
-  --accent-2: #38bdf8;
-  --accent-3: #a7f3d0;
-  --accent-glow: rgba(52, 211, 153, 0.30);
-  --accent-soft: rgba(52, 211, 153, 0.14);
-  --accent-gradient: linear-gradient(135deg, #a7f3d0 0%, #34d399 50%, #22d3ee 100%);
+  --accent: #10b981;
+  --accent-soft-bar: #a7f3d0;
+  --accent-glow: rgba(16, 185, 129, 0.28);
+  --accent-soft: rgba(16, 185, 129, 0.15);
+  --accent-gradient: linear-gradient(135deg, #34d399 0%, #059669 100%);
 }
-
 [data-accent="amber"] {
-  --accent: #fbbf24;
-  --accent-2: #fb7185;
-  --accent-3: #f97316;
-  --accent-glow: rgba(251, 191, 36, 0.28);
-  --accent-soft: rgba(251, 191, 36, 0.14);
-  --accent-gradient: linear-gradient(135deg, #fef08a 0%, #fbbf24 50%, #fb7185 100%);
+  --accent: #f97316;
+  --accent-soft-bar: #fed7aa;
+  --accent-glow: rgba(249, 115, 22, 0.28);
+  --accent-soft: rgba(249, 115, 22, 0.15);
+  --accent-gradient: linear-gradient(135deg, #fb923c 0%, #ea580c 100%);
 }
-
 [data-accent="mono"] {
-  --accent: #ececf4;
-  --accent-2: #a1a1b5;
-  --accent-3: #ffffff;
-  --accent-glow: rgba(236, 236, 244, 0.20);
+  --accent: #e4e4ec;
+  --accent-soft-bar: #9494a3;
+  --accent-glow: rgba(228, 228, 236, 0.18);
   --accent-soft: rgba(255, 255, 255, 0.10);
-  --accent-gradient: linear-gradient(135deg, #ffffff 0%, #d4d4df 55%, #8f8fa3 100%);
-}
-
-/* Glass Intensity Variants */
-[data-glass="ultra"] {
-  --glass-bg: rgba(14, 14, 24, 0.42);
-  --glass-blur: 36px;
-  --glass-saturate: 210%;
-}
-
-[data-glass="solid"] {
-  --glass-bg: rgba(16, 16, 22, 0.90);
-  --glass-blur: 10px;
-  --glass-saturate: 120%;
+  --accent-gradient: linear-gradient(135deg, #f4f4f8 0%, #a1a1b0 100%);
 }
