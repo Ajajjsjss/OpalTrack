@@ -5,6 +5,9 @@ on:
     branches: [ main, master ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build-win:
     runs-on: windows-latest
@@ -26,8 +29,31 @@ jobs:
       - name: Build Windows NSIS & Portable EXE
         run: npm run dist:win
 
+      - name: Read app version
+        id: pkg
+        shell: pwsh
+        run: |
+          $ver = (Get-Content package.json | ConvertFrom-Json).version
+          echo "version=$ver" >> $env:GITHUB_OUTPUT
+
       - name: Upload Windows EXE Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: OpalTrack-Windows-Installer
           path: dist/*.exe
+
+      - name: Publish GitHub Release (for In-App Auto-Updater)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.pkg.outputs.version }}
+          name: OpalTrack v${{ steps.pkg.outputs.version }}
+          body: |
+            Automatischer Release von OpalTrack v${{ steps.pkg.outputs.version }}.
+            - **In-App Update:** Einfach in OpalTrack auf **Update** klicken.
+            - **Neuinstallation:** `OpalTrack-Setup-${{ steps.pkg.outputs.version }}-x64.exe`
+            - **Portable:** `OpalTrack-Portable-${{ steps.pkg.outputs.version }}-x64.exe`
+          files: dist/*.exe
+          draft: false
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

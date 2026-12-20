@@ -20,6 +20,10 @@ contextBridge.exposeInMainWorld('OpalAPI', {
   exportJSON: () => ipcRenderer.invoke('opal:export-json'),
   openExtensionFolder: () => ipcRenderer.invoke('opal:open-extension-folder'),
   regenerateSyncPin: () => ipcRenderer.invoke('opal:regenerate-sync-pin'),
+  checkUpdate: () => ipcRenderer.invoke('opal:check-update'),
+  downloadUpdate: (downloadUrl, assetName) => ipcRenderer.invoke('opal:download-update', { downloadUrl, assetName }),
+  installUpdate: filePath => ipcRenderer.invoke('opal:install-update', filePath),
+  openExternal: url => ipcRenderer.invoke('opal:open-external', url),
   clearData: () => ipcRenderer.invoke('opal:clear-data'),
   minimize: () => ipcRenderer.invoke('opal:win-minimize'),
   maximize: () => ipcRenderer.invoke('opal:win-maximize'),
@@ -27,5 +31,6 @@ contextBridge.exposeInMainWorld('OpalAPI', {
   onLiveTick: cb => ipcRenderer.on('opal:live-tick', (_e, data) => cb(data)),
   onAlert: cb => ipcRenderer.on('opal:alert', (_e, data) => cb(data)),
   onNavigate: cb => ipcRenderer.on('opal:navigate', (_e, route) => cb(route)),
-  onSettingsChanged: cb => ipcRenderer.on('opal:settings-changed', (_e, settings) => cb(settings))
+  onSettingsChanged: cb => ipcRenderer.on('opal:settings-changed', (_e, settings) => cb(settings)),
+  onUpdateProgress: cb => ipcRenderer.on('opal:update-progress', (_e, prog) => cb(prog))
 });

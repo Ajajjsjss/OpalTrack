@@ -276,12 +276,15 @@ export function renderDashboardView(state) {
    2. APPS
    ========================================================================= */
 export function renderAppsView(state) {
-  const { dashboard, appsFilter, appsQuery, appsRange, customStart, customEnd, customRangeData } = state;
+  const { dashboard, appsFilter, appsQuery, appsRange, appsDate, appsDateDay, customStart, customEnd, customRangeData } = state;
+  const maxKey = dashboard.today.dateKey;
+  const isAppsToday = !appsDate || appsDate === maxKey;
+  const activeAppsKey = isAppsToday ? maxKey : appsDate;
   const source = appsRange === 'week' ? dashboard.week
     : appsRange === 'month' ? dashboard.month
     : appsRange === 'all' ? (dashboard.allTime || dashboard.month)
     : appsRange === 'custom' ? (customRangeData || dashboard.month)
-    : dashboard.today;
+    : (isAppsToday ? dashboard.today : (appsDateDay || dashboard.today));
   const cats = dashboard.categories;
   const q = (appsQuery || '').trim().toLowerCase();
 
@@ -292,17 +295,26 @@ export function renderAppsView(state) {
   });
 
   const totalSec = source.apps.reduce((s, a) => s + a.seconds, 0);
+  const appsDateLabel = new Date(activeAppsKey + 'T12:00:00').toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' });
 
   return `
     <div class="page-header">
       <div>
-        <div class="page-header__eyebrow">Anwendungen</div>
+        <div class="page-header__eyebrow">${appsRange === 'today' && !isAppsToday ? escapeHtml(appsDateLabel) : 'Anwendungen'}</div>
         <h1 class="page-header__title">App-Nutzung</h1>
         <p class="page-header__subtitle">${filtered.length} ${filtered.length === 1 ? 'Programm' : 'Programme'} • Gesamt ${formatDuration(totalSec)}</p>
       </div>
-      <div class="page-header__actions">
+      <div class="page-header__actions" style="flex-wrap:wrap;">
+        ${appsRange === 'today' ? `
+          <div class="date-bar">
+            <button class="btn btn--sm btn--ghost" data-apps-date-step="-1" title="Vorheriger Tag" type="button">◀</button>
+            <input class="date-input" id="appsDateInput" type="date" value="${escapeHtml(activeAppsKey)}" max="${escapeHtml(maxKey)}" />
+            <button class="btn btn--sm btn--ghost" data-apps-date-step="1" title="Nächster Tag" type="button" ${isAppsToday ? 'disabled style="opacity:0.35;cursor:default;"' : ''}>▶</button>
+            ${!isAppsToday ? `<button class="btn btn--sm btn--ghost" data-apps-date-today="true" type="button">Heute</button>` : ''}
+          </div>
+        ` : ''}
         <div class="segmented">
-          <button class="segmented__btn ${appsRange === 'today' ? 'is-active' : ''}" data-apps-range="today">Heute</button>
+          <button class="segmented__btn ${appsRange === 'today' ? 'is-active' : ''}" data-apps-range="today">Tag</button>
           <button class="segmented__btn ${appsRange === 'week' ? 'is-active' : ''}" data-apps-range="week">7 Tage</button>
           <button class="segmented__btn ${appsRange === 'month' ? 'is-active' : ''}" data-apps-range="month">30 Tage</button>
           <button class="segmented__btn ${appsRange === 'all' ? 'is-active' : ''}" data-apps-range="all">Gesamt</button>
@@ -867,6 +879,59 @@ export function renderSettingsView(state) {
       <div style="font-size: 12px; color: var(--text-muted);">
         Öffne die <strong>OpalTrack Android App</strong> (oder im Handy-Browser direkt die Adresse oben) und gib die PC-Adresse sowie den 6-stelligen PIN ein. Alle Daten bleiben 100 % lokal in deinem WLAN.
       </div>
+    </div>
+
+    <div class="glass-card" style="margin-bottom: 16px;">
+      <div class="card-head">
+        <div>
+          <h2 class="card-title">Updates &amp; Version</h2>
+          <p class="card-sub">Direkt aus der App aktualisieren – ohne manuell auf GitHub herunterzuladen</p>
+        </div>
+        <span class="badge">v${escapeHtml(dashboard.version || '1.4.0')}</span>
+      </div>
+      ${(() => {
+        const u = state.update || {};
+        if (u.downloading) {
+          return `
+            <div style="margin-bottom: 10px; font-size: 13px; color: var(--text-primary);">Lade Update herunter… <strong>${u.progress || 0}%</strong></div>
+            <div class="progress"><div class="progress__fill" style="width: ${u.progress || 0}%;"></div></div>
+          `;
+        }
+        if (u.downloadedPath) {
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+              <div style="font-size: 13px; color: var(--ok);"><strong>Update v${escapeHtml(u.info?.latestVersion || '')} bereit!</strong> Ein Klick startet die Installation.</div>
+              <button class="btn btn--primary" id="installUpdateBtn" type="button">Jetzt installieren &amp; neu starten</button>
+            </div>
+          `;
+        }
+        if (u.info?.available) {
+          return `
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+              <div style="font-size: 13px; color: var(--text-primary);">
+                Neue Version verfügbar: <strong style="color: var(--accent-2);">v${escapeHtml(u.info.latestVersion)}</strong> (aktuell: v${escapeHtml(u.info.currentVersion)})
+              </div>
+              <div style="display:flex; gap:8px;">
+                ${u.info.downloadUrl
+                  ? `<button class="btn btn--primary" id="downloadUpdateBtn" type="button">${icon('download', 15)} Jetzt herunterladen &amp; installieren</button>`
+                  : `<button class="btn btn--primary" id="openReleaseBtn" type="button">${icon('download', 15)} Release öffnen</button>`}
+                <button class="btn" id="checkUpdateBtn" type="button">Erneut prüfen</button>
+              </div>
+            </div>
+          `;
+        }
+        return `
+          <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px;">
+            <div style="font-size: 12.5px; color: ${u.error ? 'var(--danger)' : u.checked ? 'var(--ok)' : 'var(--text-secondary)'};">
+              ${u.checking ? 'Prüfe auf neue Version…'
+                : u.error ? `Fehler: ${escapeHtml(u.error)}`
+                : u.checked ? `Du nutzt bereits die neueste Version (v${escapeHtml(dashboard.version || '1.4.0')}).`
+                : 'Prüft automatisch über GitHub Releases auf neue OpalTrack-Updates.'}
+            </div>
+            <button class="btn btn--primary" id="checkUpdateBtn" type="button" ${u.checking ? 'disabled' : ''}>${u.checking ? 'Prüfe…' : 'Nach Updates suchen'}</button>
+          </div>
+        `;
+      })()}
     </div>
 
     <div class="glass-card">

@@ -17,6 +17,7 @@ const {
 const { UsageStore, getDateKey } = require('../src/main/store');
 const { LimitsMonitor } = require('../src/main/limits');
 const { SyncServer } = require('../src/main/sync-server');
+const { isNewerVersion, parseVersion } = require('../src/main/updater');
 
 test('categories: process normalization & friendly names', () => {
   assert.equal(normalizeProcessName('Code.EXE'), 'code');
@@ -172,4 +173,13 @@ test('UsageStore & SyncServer: arbitrary date lookup and >30 day custom ranges',
 
   server.stop();
   fs.rmSync(tmpDir, { recursive: true, force: true });
+});
+
+test('updater: version parsing and comparison', () => {
+  assert.deepEqual(parseVersion('v1.4.0'), [1, 4, 0]);
+  assert.equal(isNewerVersion('v1.4.0', '1.1.0'), true);
+  assert.equal(isNewerVersion('1.4.1', '1.4.0'), true);
+  assert.equal(isNewerVersion('1.4.0', '1.4.0'), false);
+  assert.equal(isNewerVersion('1.0.9', '1.1.0'), false);
+  assert.equal(isNewerVersion('2.0.0', '1.9.9'), true);
 });

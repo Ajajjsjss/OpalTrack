@@ -29,9 +29,20 @@ const state = {
   reportsRange: 'week',
   selectedDate: '',
   selectedDateDay: null,
+  appsDate: '',
+  appsDateDay: null,
   customStart: '',
   customEnd: '',
   customRangeData: null,
+  update: {
+    checking: false,
+    checked: false,
+    downloading: false,
+    progress: 0,
+    downloadedPath: null,
+    info: null,
+    error: ''
+  },
   focus: {
     label: 'Deep Focus',
     totalSec: 25 * 60,
@@ -93,6 +104,29 @@ function updateChrome() {
   const paused = Boolean(settings?.trackingPaused);
   if (pill) pill.classList.toggle('is-paused', paused);
   if (pillText) pillText.textContent = paused ? 'Tracking pausiert' : 'Tracking aktiv';
+
+  // Titlebar Update indicator
+  const updDot = document.getElementById('updateDot');
+  const updText = document.getElementById('titlebarUpdateText');
+  if (updDot && updText) {
+    if (state.update?.downloadedPath) {
+      updDot.style.background = '#34d399';
+      updDot.style.boxShadow = '0 0 8px rgba(52,211,153,0.9)';
+      updText.textContent = 'Installieren';
+    } else if (state.update?.info?.available) {
+      updDot.style.background = '#38bdf8';
+      updDot.style.boxShadow = '0 0 8px rgba(56,189,248,0.9)';
+      updText.textContent = `v${state.update.info.latestVersion}`;
+    } else if (state.update?.checking) {
+      updDot.style.background = '#fbbf24';
+      updDot.style.boxShadow = 'none';
+      updText.textContent = 'Prüfe…';
+    } else {
+      updDot.style.background = 'var(--text-faint)';
+      updDot.style.boxShadow = 'none';
+      updText.textContent = 'Update';
+    }
+  }
 }
 
 function renderView(keepScroll = false) {
@@ -154,6 +188,75 @@ async function selectDashboardDate(dateKey) {
 async function loadCustomRange() {
   if (!state.customStart || !state.customEnd) return;
   state.customRangeData = await API.getRange(state.customStart, state.customEnd);
+}
+
+async function selectAppsDate(dateKey) {
+  if (!state.dashboard || !dateKey) return;
+  state.appsRange = 'today';
+  if (dateKey >= state.dashboard.today.dateKey) {
+    state.appsDate = state.dashboard.today.dateKey;
+    state.appsDateDay = null;
+  } else {
+    state.appsDate = dateKey;
+    state.appsDateDay = await API.getDay(dateKey);
+  }
+  renderView(true);
+}
+
+async function runCheckUpdate(silent = false) {
+  if (state.update.checking) return;
+  state.update.checking = true;
+  state.update.error = '';
+  updateChrome();
+  if (state.route === 'settings') renderView(true);
+
+  const res = await API.checkUpdate();
+  state.update.checking = false;
+  state.update.checked = true;
+  if (!res || !res.ok) {
+    state.update.error = res?.error || 'Konnte GitHub nicht erreichen';
+    if (!silent) toast(`Update-Check fehlgeschlagen: ${state.update.error}`);
+  } else {
+    state.update.info = res;
+    if (res.available) {
+      toast(`Neue Version verfügbar: v${res.latestVersion}!`, 4500);
+    } else if (!silent) {
+      toast(`Alles aktuell (v${res.currentVersion})`);
+    }
+  }
+  updateChrome();
+  if (state.route === 'settings') renderView(true);
+}
+
+async function runDownloadUpdate() {
+  const info = state.update.info;
+  if (!info?.downloadUrl) {
+    if (info?.releaseUrl) API.openExternal(info.releaseUrl);
+    return;
+  }
+  state.update.downloading = true;
+  state.update.progress = 0;
+  state.update.error = '';
+  if (state.route === 'settings') renderView(true);
+  toast('Update wird heruntergeladen…');
+
+  const res = await API.downloadUpdate(info.downloadUrl, info.assetName);
+  state.update.downloading = false;
+  if (res?.ok && res.filePath) {
+    state.update.downloadedPath = res.filePath;
+    toast('Download fertig! Klicke „Jetzt installieren“.', 5000);
+  } else {
+    state.update.error = res?.error || 'Download fehlgeschlagen';
+    toast(state.update.error, 4000);
+  }
+  updateChrome();
+  if (state.route === 'settings') renderView(true);
+}
+
+async function runInstallUpdate() {
+  if (!state.update.downloadedPath) return;
+  toast('Starte Installation…');
+  await API.installUpdate(state.update.downloadedPath);
 }
 
 /* =========================================================================
@@ -321,6 +424,17 @@ function bindGlobalEvents() {
 
   document.getElementById('miniScoreCard')?.addEventListener('click', () => navigate('focus'));
   document.getElementById('openCmdkBtn')?.addEventListener('click', openCmdk);
+  document.getElementById('titlebarUpdateBtn')?.addEventListener('click', async () => {
+    if (state.update.downloadedPath) {
+      await runInstallUpdate();
+    } else if (state.update.info?.available) {
+      navigate('settings');
+      if (state.update.info.downloadUrl) await runDownloadUpdate();
+    } else {
+      navigate('settings');
+      await runCheckUpdate(false);
+    }
+  });
 
   document.getElementById('trackingStatusPill')?.addEventListener('click', async () => {
     const next = !state.dashboard.settings.trackingPaused;
@@ -450,6 +564,41 @@ function bindGlobalEvents() {
 
     if (e.target.closest('[data-date-today]')) {
       await selectDashboardDate(state.dashboard.today.dateKey);
+      return;
+    }
+
+    const appsDateStep = e.target.closest('[data-apps-date-step]');
+    if (appsDateStep) {
+      const step = Number(appsDateStep.dataset.appsDateStep);
+      const baseKey = state.appsDate || state.dashboard.today.dateKey;
+      const dt = new Date(baseKey + 'T12:00:00');
+      dt.setDate(dt.getDate() + step);
+      const nextKey = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+      if (nextKey <= state.dashboard.today.dateKey) {
+        await selectAppsDate(nextKey);
+      }
+      return;
+    }
+
+    if (e.target.closest('[data-apps-date-today]')) {
+      await selectAppsDate(state.dashboard.today.dateKey);
+      return;
+    }
+
+    if (e.target.closest('#checkUpdateBtn')) {
+      await runCheckUpdate(false);
+      return;
+    }
+    if (e.target.closest('#downloadUpdateBtn')) {
+      await runDownloadUpdate();
+      return;
+    }
+    if (e.target.closest('#installUpdateBtn')) {
+      await runInstallUpdate();
+      return;
+    }
+    if (e.target.closest('#openReleaseBtn')) {
+      if (state.update.info?.releaseUrl) API.openExternal(state.update.info.releaseUrl);
       return;
     }
 
@@ -642,6 +791,8 @@ function bindGlobalEvents() {
       await refreshDashboard(true);
     } else if (e.target.id === 'dashboardDateInput' && e.target.value) {
       await selectDashboardDate(e.target.value);
+    } else if (e.target.id === 'appsDateInput' && e.target.value) {
+      await selectAppsDate(e.target.value);
     }
   });
 
@@ -655,6 +806,12 @@ function bindGlobalEvents() {
       state.dashboard.settings = settings;
       applyTheme(settings);
       updateChrome();
+    }
+  });
+  API.onUpdateProgress?.(prog => {
+    if (prog && typeof prog.percent === 'number') {
+      state.update.progress = prog.percent;
+      if (state.route === 'settings') renderView(true);
     }
   });
 
@@ -677,6 +834,9 @@ async function init() {
   hydrateStaticIcons();
   bindGlobalEvents();
   await refreshDashboard(false);
+  if (API.isNative) {
+    setTimeout(() => runCheckUpdate(true), 4500);
+  }
 }
 
 init();

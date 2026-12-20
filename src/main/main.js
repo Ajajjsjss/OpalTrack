@@ -7,11 +7,13 @@
 const { app, BrowserWindow, Tray, Menu, ipcMain, Notification, powerMonitor, shell, dialog, nativeImage } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { spawn } = require('child_process');
 const { UsageStore } = require('./store');
 const { BrowserBridge } = require('./browser-bridge');
 const { LimitsMonitor } = require('./limits');
 const { ActiveTracker } = require('./tracker');
 const { SyncServer } = require('./sync-server');
+const { checkForUpdate, downloadUpdate } = require('./updater');
 
 const isDev = process.argv.includes('--dev');
 const startHiddenArg = process.argv.includes('--hidden');
@@ -226,6 +228,48 @@ function registerIPC() {
 
   ipcMain.handle('opal:get-day', (_event, dateKey) => store.getDaySummary(dateKey));
   ipcMain.handle('opal:get-range', (_event, { startKey, endKey }) => store.getCustomRangeSummary(startKey, endKey));
+
+  ipcMain.handle('opal:check-update', async () => {
+    try {
+      return await checkForUpdate(app.getVersion());
+    } catch (err) {
+      return { ok: false, error: err.message || 'Update-Check fehlgeschlagen', currentVersion: app.getVersion() };
+    }
+  });
+
+  ipcMain.handle('opal:download-update', async (_event, { downloadUrl, assetName }) => {
+    try {
+      const filePath = await downloadUpdate(downloadUrl, assetName, prog => {
+        mainWindow?.webContents.send('opal:update-progress', prog);
+      });
+      return { ok: true, filePath };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Download fehlgeschlagen' };
+    }
+  });
+
+  ipcMain.handle('opal:install-update', (_event, filePath) => {
+    if (!filePath || !fs.existsSync(filePath)) {
+      return { ok: false, error: 'Installer-Datei nicht gefunden' };
+    }
+    try {
+      const child = spawn(filePath, [], { detached: true, stdio: 'ignore' });
+      child.unref();
+      isQuitting = true;
+      setTimeout(() => app.quit(), 400);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Installer konnte nicht gestartet werden' };
+    }
+  });
+
+  ipcMain.handle('opal:open-external', (_event, url) => {
+    if (url && /^https?:\/\//i.test(url)) {
+      shell.openExternal(url);
+      return true;
+    }
+    return false;
+  });
 
   ipcMain.handle('opal:upsert-limit', (_event, limit) => store.upsertLimit(limit));
   ipcMain.handle('opal:delete-limit', (_event, id) => store.deleteLimit(id));

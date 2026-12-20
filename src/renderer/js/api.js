@@ -170,6 +170,30 @@ export const API = {
     return { enabled: true, running: true, url: 'http://192.168.178.42:47322', pin: st.settings.syncPin };
   },
 
+  async checkUpdate() {
+    if (native) return window.OpalAPI.checkUpdate();
+    return {
+      ok: true, source: 'demo', currentVersion: '1.4.0', latestVersion: '1.4.0',
+      available: false, releaseUrl: 'https://github.com/Ajajjsjss/OpalTrack/releases'
+    };
+  },
+
+  async downloadUpdate(downloadUrl, assetName) {
+    if (native) return window.OpalAPI.downloadUpdate(downloadUrl, assetName);
+    return { ok: false, error: 'In-App Update nur in der Windows-App verfügbar' };
+  },
+
+  async installUpdate(filePath) {
+    if (native) return window.OpalAPI.installUpdate(filePath);
+    return { ok: false };
+  },
+
+  openExternal(url) {
+    if (native) return window.OpalAPI.openExternal(url);
+    window.open(url, '_blank', 'noopener');
+    return true;
+  },
+
   async clearData() {
     if (native) return window.OpalAPI.clearData();
     localStorage.removeItem(STORAGE_KEY);
@@ -183,7 +207,8 @@ export const API = {
   onLiveTick: cb => native && window.OpalAPI.onLiveTick(cb),
   onAlert: cb => native && window.OpalAPI.onAlert(cb),
   onNavigate: cb => native && window.OpalAPI.onNavigate(cb),
-  onSettingsChanged: cb => native && window.OpalAPI.onSettingsChanged(cb)
+  onSettingsChanged: cb => native && window.OpalAPI.onSettingsChanged(cb),
+  onUpdateProgress: cb => native && window.OpalAPI.onUpdateProgress(cb)
 };
 
 function downloadBlob(content, filename, mime) {

@@ -1,7 +1,7 @@
 {
   "name": "opaltrack",
   "productName": "OpalTrack",
-  "version": "1.1.0",
+  "version": "1.4.0",
   "description": "Bildschirmzeit, App- & Webseiten-Tracker für Windows im Opal Dark Liquid Glass Design",
   "main": "src/main/main.js",
   "author": "OpalTrack",
