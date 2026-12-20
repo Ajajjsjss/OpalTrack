@@ -1605,3 +1605,13 @@
   cursor: pointer;
 }
 .pill-cta-btn:hover { opacity: 0.92; }
+
+/* Light mode date picker icon & balanced gauge centering */
+[data-mode="light"] .date-input {
+  color-scheme: light;
+}
+.tracker-gauge-wrap {
+  margin-top: auto;
+  margin-bottom: auto;
+  padding-top: 10px;
+}

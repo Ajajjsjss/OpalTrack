@@ -218,8 +218,8 @@ export function renderDashboardView(state) {
 
           <div class="equa-kpi">
             <div>
-              <div class="equa-kpi-num" style="margin-top:0;">${activeDaysCount}<span class="equa-kpi-unit">Tage</span></div>
-              <div class="equa-kpi-label">Aktivität • ${prodPct}% Fokus</div>
+              <div class="equa-kpi-num" style="margin-top:0;">${activeDaysCount}<span class="equa-kpi-unit">${activeDaysCount === 1 ? 'Tag' : 'Tage'}</span></div>
+              <div class="equa-kpi-label" style="white-space:nowrap;">${prodPct}% Fokus-Anteil</div>
             </div>
             <div class="dot-matrix">${dotMatrix}</div>
           </div>

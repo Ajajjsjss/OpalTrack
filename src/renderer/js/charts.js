@@ -402,7 +402,7 @@ export function renderBalanceDonut(prodPct = 65) {
       </svg>
       <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;">
         <div style="font-size:13px;font-weight:700;color:var(--text-primary);">Balance</div>
-        <div style="font-size:10.5px;color:var(--text-muted);">Diese Woche</div>
+        <div style="font-size:10.5px;color:var(--text-secondary);">Diese Woche</div>
       </div>
     </div>
   `;
