@@ -759,6 +759,13 @@ function bindGlobalEvents() {
       return;
     }
 
+    if (e.target.closest('#allowFirewallBtn')) {
+      const res = await API.allowFirewall();
+      if (res?.ok) toast('Windows-Firewall-Abfrage geöffnet (Port 47322 erlauben)', 4500);
+      else toast(res?.error || 'Konnte Firewall nicht öffnen', 4000);
+      return;
+    }
+
     if (e.target.closest('#openExtFolderBtn')) {
       const res = await API.openExtensionFolder();
       toast(res?.path ? `Extension-Ordner: ${res.path}` : 'Ordner geöffnet');

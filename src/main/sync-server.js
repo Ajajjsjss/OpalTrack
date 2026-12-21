@@ -17,6 +17,22 @@ function generatePin() {
   return String(crypto.randomInt(100000, 999999));
 }
 
+function scoreInterface(name, address) {
+  const n = String(name || '').toLowerCase();
+  const a = String(address || '');
+  // Heavily penalize virtual/VPN adapters common on Windows PCs
+  if (/(vethernet|wsl|virtualbox|vmware|docker|hyper-v|vbox|loopback|tailscale|zerotier|hamachi|bluetooth|tun|tap|vpn)/.test(n)) {
+    return -100;
+  }
+  let score = 0;
+  if (/(wi-fi|wifi|wlan|wireless)/.test(n)) score += 60;
+  else if (/(ethernet|lan|en\d|eth\d)/.test(n)) score += 50;
+  if (/^192\.168\./.test(a)) score += 30;
+  else if (/^10\./.test(a)) score += 20;
+  else if (/^172\.(1[6-9]|2\d|3[0-1])\./.test(a)) score += 10;
+  return score;
+}
+
 function getLocalIPs() {
   const ips = [];
   const nets = os.networkInterfaces();
@@ -24,18 +40,20 @@ function getLocalIPs() {
     for (const net of nets[name] || []) {
       const isIPv4 = net.family === 'IPv4' || net.family === 4;
       if (isIPv4 && !net.internal) {
-        ips.push({ interface: name, address: net.address });
+        ips.push({
+          interface: name,
+          address: net.address,
+          score: scoreInterface(name, net.address)
+        });
       }
     }
   }
-  return ips;
+  return ips.sort((a, b) => b.score - a.score);
 }
 
 function getPrimaryIP() {
   const ips = getLocalIPs();
-  // Prefer typical home LAN ranges
-  const preferred = ips.find(i => /^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[0-1])\.)/.test(i.address));
-  return preferred ? preferred.address : (ips[0]?.address || '127.0.0.1');
+  return ips[0]?.address || '127.0.0.1';
 }
 
 class SyncServer {
@@ -45,6 +63,7 @@ class SyncServer {
     this.port = port;
     this.server = null;
     this.running = false;
+    this.lastError = null;
     this.lastClientAt = null;
   }
 
@@ -64,12 +83,14 @@ class SyncServer {
 
   getInfo() {
     const primaryIp = getPrimaryIP();
+    const ips = getLocalIPs();
     return {
       enabled: Boolean(this.store.data.settings.syncEnabled),
       running: this.running,
+      lastError: this.lastError,
       port: this.port,
       ip: primaryIp,
-      ips: getLocalIPs(),
+      ips: ips.map(({ interface: iface, address }) => ({ interface: iface, address, url: `http://${address}:${this.port}` })),
       url: `http://${primaryIp}:${this.port}`,
       pin: this._getPin(),
       pcName: os.hostname(),
@@ -215,11 +236,13 @@ class SyncServer {
 
     this.server.on('error', err => {
       console.warn(`[OpalTrack Sync] Could not bind port ${this.port}:`, err.message);
+      this.lastError = err.message || String(err);
       this.running = false;
       this.server = null;
     });
 
     this.server.listen(this.port, '0.0.0.0', () => {
+      this.lastError = null;
       this.running = true;
     });
   }

@@ -226,6 +226,23 @@ function registerIPC() {
     return syncServer.getInfo();
   });
 
+  ipcMain.handle('opal:allow-firewall', () => {
+    if (process.platform !== 'win32') {
+      return { ok: false, error: 'Nur auf Windows nötig' };
+    }
+    try {
+      const cmd = `Start-Process -FilePath 'netsh' -Verb RunAs -ArgumentList 'advfirewall firewall add rule name="OpalTrack Android Sync" dir=in action=allow protocol=TCP localport=47322 profile=any'`;
+      spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-Command', cmd], {
+        detached: true,
+        stdio: 'ignore',
+        windowsHide: true
+      }).unref();
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Konnte Firewall-Dialog nicht öffnen' };
+    }
+  });
+
   ipcMain.handle('opal:get-day', (_event, dateKey) => store.getDaySummary(dateKey));
   ipcMain.handle('opal:get-range', (_event, { startKey, endKey }) => store.getCustomRangeSummary(startKey, endKey));
 

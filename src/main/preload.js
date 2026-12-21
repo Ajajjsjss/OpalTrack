@@ -20,6 +20,7 @@ contextBridge.exposeInMainWorld('OpalAPI', {
   exportJSON: () => ipcRenderer.invoke('opal:export-json'),
   openExtensionFolder: () => ipcRenderer.invoke('opal:open-extension-folder'),
   regenerateSyncPin: () => ipcRenderer.invoke('opal:regenerate-sync-pin'),
+  allowFirewall: () => ipcRenderer.invoke('opal:allow-firewall'),
   checkUpdate: () => ipcRenderer.invoke('opal:check-update'),
   downloadUpdate: (downloadUrl, assetName) => ipcRenderer.invoke('opal:download-update', { downloadUrl, assetName }),
   installUpdate: filePath => ipcRenderer.invoke('opal:install-update', filePath),

@@ -886,19 +886,39 @@ export function renderSettingsView(state) {
           <h2 class="card-title">Android Handy-Sync (WLAN)</h2>
           <p class="card-sub">Sieh deine PC-Bildschirmzeit, Apps, Webseiten &amp; Berichte live auf deinem Android-Handy</p>
         </div>
-        <button class="switch" role="switch" aria-checked="${s.syncEnabled !== false ? 'true' : 'false'}" data-setting-toggle="syncEnabled">
-          <span class="switch__thumb"></span>
-        </button>
-      </div>
-      <div class="grid-2" style="margin-bottom: 8px;">
-        <div style="padding: 13px 15px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);">
-          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">PC-Adresse (im selben WLAN)</div>
-          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-            <code class="tnum" id="syncUrlText" style="font-size: 14px; font-weight: 600; color: var(--accent-2);">${escapeHtml(dashboard.syncInfo?.url || 'http://192.168.x.x:47322')}</code>
-            <button class="btn btn--sm" data-copy-text="${escapeHtml(dashboard.syncInfo?.url || '')}" type="button">Kopieren</button>
-          </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span class="badge" style="color:${dashboard.syncInfo?.running ? 'var(--ok)' : 'var(--danger)'};">
+            <span class="badge__dot" style="background:${dashboard.syncInfo?.running ? 'var(--ok)' : 'var(--danger)'};"></span>
+            ${dashboard.syncInfo?.running ? `Port ${dashboard.syncInfo.port || 47322} aktiv` : (dashboard.syncInfo?.lastError ? 'Fehler' : 'Aus')}
+          </span>
+          <button class="switch" role="switch" aria-checked="${s.syncEnabled !== false ? 'true' : 'false'}" data-setting-toggle="syncEnabled">
+            <span class="switch__thumb"></span>
+          </button>
         </div>
-        <div style="padding: 13px 15px; border-radius: var(--r-sm); background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);">
+      </div>
+      ${dashboard.syncInfo?.lastError ? `
+        <div class="status-banner" style="background:var(--danger-soft);border-color:rgba(251,113,133,0.3);margin-bottom:12px;">
+          <span><strong>Server-Fehler:</strong> ${escapeHtml(dashboard.syncInfo.lastError)}</span>
+        </div>
+      ` : ''}
+      <div class="grid-2" style="margin-bottom: 10px;">
+        <div style="padding: 13px 15px; border-radius: 14px; background: var(--glass-bg-subtle); border: 1px solid var(--glass-border);">
+          <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">PC-IP &amp; Port (im selben WLAN)</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <code class="tnum" id="syncUrlText" style="font-size: 14px; font-weight: 600; color: var(--accent);">${escapeHtml(dashboard.syncInfo?.ip || '192.168.x.x')}:${escapeHtml(dashboard.syncInfo?.port || 47322)}</code>
+            <button class="btn btn--sm" data-copy-text="${escapeHtml(dashboard.syncInfo?.ip || '')}" type="button">IP kopieren</button>
+          </div>
+          ${Array.isArray(dashboard.syncInfo?.ips) && dashboard.syncInfo.ips.length > 1 ? `
+            <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;">
+              ${dashboard.syncInfo.ips.map(entry => `
+                <button class="tag-pill" style="cursor:pointer;" data-copy-text="${escapeHtml(entry.address)}" type="button" title="${escapeHtml(entry.interface)}">
+                  ${escapeHtml(entry.address)} <span style="opacity:0.65;">(${escapeHtml(entry.interface.slice(0, 12))})</span>
+                </button>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+        <div style="padding: 13px 15px; border-radius: 14px; background: var(--glass-bg-subtle); border: 1px solid var(--glass-border);">
           <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.05em;">Verbindungs-PIN (6-stellig)</div>
           <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
             <code class="tnum" id="syncPinText" style="font-size: 16px; font-weight: 700; letter-spacing: 0.14em; color: var(--text-primary);">${escapeHtml(dashboard.syncInfo?.pin || s.syncPin || '------')}</code>
@@ -909,8 +929,11 @@ export function renderSettingsView(state) {
           </div>
         </div>
       </div>
-      <div style="font-size: 12px; color: var(--text-muted);">
-        Öffne die <strong>OpalTrack Android App</strong> (oder im Handy-Browser direkt die Adresse oben) und gib die PC-Adresse sowie den 6-stelligen PIN ein. Alle Daten bleiben 100 % lokal in deinem WLAN.
+      <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px;">
+        <div style="font-size: 12px; color: var(--text-muted);">
+          Falls dein Handy den PC nicht findet, klicke rechts auf <strong>Firewall freigeben</strong> (erlaubt Port 47322).
+        </div>
+        <button class="btn btn--sm btn--primary" id="allowFirewallBtn" type="button">${icon('shield', 14)} Firewall freigeben (Port 47322)</button>
       </div>
     </div>
 

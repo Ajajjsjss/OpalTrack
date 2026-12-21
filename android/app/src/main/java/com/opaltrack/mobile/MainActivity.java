@@ -85,7 +85,7 @@ public class MainActivity extends Activity {
         topStrip.setBackgroundColor(Color.parseColor("#0a0a12"));
 
         TextView label = new TextView(this);
-        label.setText(demoMode ? "OpalTrack v1.3.0 • Demo" : "OpalTrack v1.3.0");
+        label.setText(demoMode ? "OpalTrack v1.8.0 • Demo" : "OpalTrack v1.8.0");
         label.setTextColor(Color.parseColor("#9898ad"));
         label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         label.setTypeface(Typeface.DEFAULT_BOLD);

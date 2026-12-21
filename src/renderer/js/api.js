@@ -170,6 +170,11 @@ export const API = {
     return { enabled: true, running: true, url: 'http://192.168.178.42:47322', pin: st.settings.syncPin };
   },
 
+  async allowFirewall() {
+    if (native) return window.OpalAPI.allowFirewall();
+    return { ok: true };
+  },
+
   async checkUpdate() {
     if (native) return window.OpalAPI.checkUpdate();
     return {
